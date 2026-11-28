@@ -9,7 +9,17 @@ import java.net.URI;
 @RequestMapping("/api/pedidos")
 public class PedidoController {
     private final PedidoService pedidos;
-    public PedidoController(PedidoService pedidos) { this.pedidos=pedidos; }
+    private final br.com.cafeaurora.pagamento.PagamentoService pagamentos;
+    public PedidoController(PedidoService pedidos, br.com.cafeaurora.pagamento.PagamentoService pagamentos) {
+        this.pedidos=pedidos;
+        this.pagamentos=pagamentos;
+    }
+
+    @PostMapping("/consulta/{referencia}/pix")
+    public ResponseEntity<PedidoResponse> tentarPix(@PathVariable String referencia) {
+        pagamentos.tentarNovamente(referencia);
+        return consultar(referencia);
+    }
     @PostMapping("/cotacao")
     public ResponseEntity<CotacaoResponse> cotar(@Valid @RequestBody CotacaoRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(pedidos.cotar(request));

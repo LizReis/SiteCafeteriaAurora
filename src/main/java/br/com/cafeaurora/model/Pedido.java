@@ -123,7 +123,48 @@ public class Pedido {
     public BigDecimal getTotal() { return total; }
     public Instant getCriadoEm() { return criadoEm; }
     public List<ItemPedido> getItens() { return List.copyOf(itens); }
+    private Boolean controleFinanceiro;
+    @Column(precision = 10, scale = 2)
+    private BigDecimal trocoPara;
+
+    public boolean isControleFinanceiro() { return Boolean.TRUE.equals(controleFinanceiro); }
+    public BigDecimal getTrocoPara() { return trocoPara; }
+    public BigDecimal getTroco() { return trocoPara == null ? null : trocoPara.subtract(total); }
+
+    public void iniciarControleFinanceiro(BigDecimal trocoPara) {
+        if (trocoPara != null && (formaPagamento != FormaPagamento.DINHEIRO || trocoPara.scale() > 2
+            || trocoPara.compareTo(total) < 0 || trocoPara.compareTo(new BigDecimal("99999999.99")) > 0))
+            throw new br.com.cafeaurora.exception.EntradaInvalidaException("Valor para troco inválido");
+        this.controleFinanceiro = true;
+        this.trocoPara = trocoPara;
+    }
+
+    public boolean isPagamentoPendente() {
+        return statusPagamento == StatusPagamento.PENDENTE
+            && status != StatusPedido.CANCELADO && status != StatusPedido.CONCLUIDO;
+    }
+
+    public void confirmarPagamento() {
+        if (!isPagamentoPendente())
+            throw new br.com.cafeaurora.exception.RegraNegocioException("Pagamento indisponível");
+        statusPagamento = StatusPagamento.CONFIRMADO;
+    }
+
+    public String getRestricaoFinanceira() {
+        if (!isControleFinanceiro() || statusPagamento == StatusPagamento.CONFIRMADO) return null;
+        if (formaPagamento == FormaPagamento.PIX && status == StatusPedido.RECEBIDO)
+            return "O preparo depende da confirmação do Pix.";
+        if (status == StatusPedido.EM_ENTREGA || (status == StatusPedido.PRONTO && tipoAtendimento == TipoAtendimento.RETIRADA))
+            return "Confirme o pagamento antes de concluir o pedido.";
+        return null;
+    }
+
     public List<StatusPedido> proximosStatus() {
+        return transicoesOperacionais().stream().filter(novo -> getRestricaoFinanceira() == null
+            || (novo != StatusPedido.CONCLUIDO && novo != StatusPedido.EM_PREPARO)).toList();
+    }
+
+    private List<StatusPedido> transicoesOperacionais() {
         return switch (status) {
             case RECEBIDO -> List.of(StatusPedido.EM_PREPARO, StatusPedido.CANCELADO);
             case EM_PREPARO -> List.of(StatusPedido.PRONTO, StatusPedido.CANCELADO);
@@ -134,6 +175,8 @@ public class Pedido {
     }
 
     public void alterarStatus(StatusPedido novo) {
+        if (novo != null && transicoesOperacionais().contains(novo) && !proximosStatus().contains(novo))
+            throw new br.com.cafeaurora.exception.RegraNegocioException(getRestricaoFinanceira());
         if (novo == null || !proximosStatus().contains(novo))
             throw new br.com.cafeaurora.exception.RegraNegocioException(
                 "Transição de status não permitida para este pedido");

@@ -8,11 +8,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
 public class PaginaController {
+    private final br.com.cafeaurora.pagamento.PagamentoService pagamentos;
     private final CardapioService cardapio;
     private final br.com.cafeaurora.service.AvaliacaoService avaliacoes;
     private final java.math.BigDecimal taxaEntrega;
     public PaginaController(CardapioService cardapio, br.com.cafeaurora.service.AvaliacaoService avaliacoes,
-        @org.springframework.beans.factory.annotation.Value("${cafe.pedido.taxa-entrega:7.00}") java.math.BigDecimal taxaEntrega) {
+        @org.springframework.beans.factory.annotation.Value("${cafe.pedido.taxa-entrega:7.00}") java.math.BigDecimal taxaEntrega,
+        br.com.cafeaurora.pagamento.PagamentoService pagamentos) {
+        this.pagamentos = pagamentos;
         this.cardapio = cardapio; this.avaliacoes=avaliacoes; this.taxaEntrega=taxaEntrega;
     }
 
@@ -52,7 +55,8 @@ public class PaginaController {
     }
 
     @GetMapping({"/finalizar-pedido", "/finalizar-pedido.html"})
-    public String finalizarPedido() {
+    public String finalizarPedido(Model model) {
+        model.addAttribute("pixDisponivel", pagamentos.pixDisponivel());
         return "finalizar-pedido";
     }
 

@@ -45,13 +45,14 @@ class AvaliacaoIntegracaoTests {
     @Autowired CotacaoPedidoRepository cotacoes;
     @Autowired PedidoService checkout;
     @Autowired AdminPedidoService admin;
+    @Autowired br.com.cafeaurora.pagamento.PagamentoService pagamentos;
     @Autowired JdbcTemplate jdbc;
     @Autowired WebApplicationContext context;
     @Autowired Filter springSecurityFilterChain;
     MockMvc mvc; MockHttpSession session; CsrfToken csrf;
     Produto produto; PedidoResponse pedido;
     @BeforeEach void preparar() throws Exception {
-        fotos.deleteAll();avaliacoes.deleteAll();jdbc.update("delete from historico_status_pedido");pedidos.deleteAll();cotacoes.deleteAll();produtos.deleteAll();categorias.deleteAll();
+        fotos.deleteAll();avaliacoes.deleteAll();jdbc.update("delete from evento_financeiro");jdbc.update("delete from historico_status_pedido");pedidos.deleteAll();cotacoes.deleteAll();produtos.deleteAll();categorias.deleteAll();
         var c=categorias.save(new Categoria("Café",null,true,TipoCardapio.CAFE,0));
         produto=produtos.save(new Produto("Produto histórico",null,new BigDecimal("10.00"),"/img/1320.jpg",c,true,true));
         pedido=novoPedido(TipoAtendimento.RETIRADA);
@@ -67,6 +68,7 @@ class AvaliacaoIntegracaoTests {
     void concluir(PedidoResponse p) {
         admin.atualizarStatus(p.id(),StatusPedido.EM_PREPARO);admin.atualizarStatus(p.id(),StatusPedido.PRONTO);
         if(p.tipoAtendimento()==TipoAtendimento.ENTREGA)admin.atualizarStatus(p.id(),StatusPedido.EM_ENTREGA);
+        pagamentos.confirmarPresencial(p.id(),"operador");
         admin.atualizarStatus(p.id(),StatusPedido.CONCLUIDO);
     }
     void token() throws Exception {
@@ -150,7 +152,11 @@ class AvaliacaoIntegracaoTests {
     }
     @Test void revalidaExistenciaAposImagem() throws Exception {
         concluir(pedido);
-        var foto=fotoComAlteracaoConcorrente(()->{jdbc.update("delete from historico_status_pedido where pedido_id=?",pedido.id());pedidos.deleteById(pedido.id());});
+        var foto=fotoComAlteracaoConcorrente(()->{
+            jdbc.update("delete from evento_financeiro where pedido_id=?",pedido.id());
+            jdbc.update("delete from historico_status_pedido where pedido_id=?",pedido.id());
+            pedidos.deleteById(pedido.id());
+        });
         assertThrows(RecursoNaoEncontradoException.class,()->service.registrar(req(),foto));
         assertEquals(0,avaliacoes.count());assertEquals(0,fotos.count());
     }
@@ -163,7 +169,7 @@ class AvaliacaoIntegracaoTests {
         var a=avaliacoes.findAll().getFirst();assertEquals(pedido.id(),a.getPedido().getId());assertEquals(StatusModeracao.PENDENTE,a.getStatusModeracao());
         assertTrue(a.isConsentimentoPublicacao());assertNotNull(a.getCriadaEm());assertNull(a.getModeradaEm());
         var salvo=checkout.consultar(pedido.referencia());assertTrue(salvo.jaAvaliado());assertEquals(pedido.total(),salvo.total());
-        assertEquals(StatusPagamento.PENDENTE,salvo.statusPagamento());assertEquals("Produto histórico",salvo.itens().getFirst().nomeProduto());
+        assertEquals(StatusPagamento.CONFIRMADO,salvo.statusPagamento());assertEquals("Produto histórico",salvo.itens().getFirst().nomeProduto());
         assertTrue(service.publicas().isEmpty());assertEquals(0,fotos.count());
     }
     @ParameterizedTest @EnumSource(value=StatusPedido.class,names={"CONCLUIDO"},mode=EnumSource.Mode.EXCLUDE)
@@ -268,7 +274,7 @@ class AvaliacaoIntegracaoTests {
             var a=avaliacoes.findById(id).orElseThrow();assertNotNull(a.getModeradaEm());assertEquals("Nome escolhido",a.getNomeAutor());
             assertEquals(s==StatusModeracao.APROVADA?1:0,service.publicas().size());
         }
-        assertEquals(StatusPagamento.PENDENTE,checkout.consultar(pedido.referencia()).statusPagamento());
+        assertEquals(StatusPagamento.CONFIRMADO,checkout.consultar(pedido.referencia()).statusPagamento());
     }
     @ParameterizedTest @ValueSource(ints={0,1,2,3,4,5,7})
     void homeSomenteAprovadasLimiteCincoEOrdem(int quantidade) throws Exception {

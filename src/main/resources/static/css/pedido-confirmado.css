@@ -1051,3 +1051,12 @@
 
 /* O consentimento usa controle nativo, sem o tamanho dos campos de texto. */
 #review-consent { width: auto; padding: 0; margin-right: 8px; }
+
+#retry-pix[hidden] {
+    display: none;
+}
+
+#retry-pix[aria-disabled="true"] {
+    opacity: .65;
+    cursor: default;
+}

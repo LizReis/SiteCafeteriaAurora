@@ -51,7 +51,6 @@
     byId('confirmed-address-heading').textContent=pickup?'Retirada no local':'Endereço de entrega';
     byId('confirmed-address').textContent=pickup?'Retirada no local — aguarde o pedido ficar pronto.':order.enderecoEntrega;
     byId('order-reference').textContent='Pedido #'+order.id+' registrado · '+new Date(order.criadoEm).toLocaleString('pt-BR');
-    byId('order-payment').textContent='Pagamento '+order.statusPagamento+' · '+order.formaPagamento.replaceAll('_',' ')+'. Nenhum pagamento online foi processado.';
   }
   function applyStatus(next) {
     const status=STATUS[next];if(!status)return;
@@ -108,6 +107,48 @@
     if(!disposed&&!permanent&&!terminal()&&document.visibilityState==='visible')
       timer=setTimeout(load,Math.min(15000*2**Math.min(failures,2),60000));
   }
+  const retry=byId('retry-pix');
+  let retrying=false;
+  function setText(id,text) {
+    const element=byId(id);
+    if(element.textContent!==text)element.textContent=text;
+  }
+  function renderPayment(data) {
+    const labels={PIX:'Pix',DINHEIRO:'Dinheiro',CARTAO_CREDITO:'Cartão de crédito',CARTAO_DEBITO:'Cartão de débito'};
+    const amount=data.trocoPara==null?'':' · Troco de '+money(Math.round(data.troco*100))+' para '+money(Math.round(data.trocoPara*100));
+    const place=data.formaPagamento==='PIX'?'':(data.tipoAtendimento==='ENTREGA'?' · presencial na entrega':' · presencial na retirada');
+    const situation={CONFIRMADO:'Pagamento confirmado',PENDENTE:'Pagamento pendente',ESTORNADO:'Pagamento estornado'};
+    setText('order-payment',situation[data.statusPagamento]+' · '+labels[data.formaPagamento]+' · '+money(Math.round(data.total*100))+place+amount);
+    const pix=data.pix;
+    const states={AGUARDANDO:'Aguardando confirmação',CONFIRMADA:'Confirmada',EXPIRADA:'Expirada',CANCELADA:'Cancelada',FALHA:'Falha'};
+    setText('order-pix',pix?'Pix demonstrativo, sem valor real · '+states[pix.status]+(pix.codigoDemonstrativo
+      ? ' · '+pix.codigoDemonstrativo+' · Expiração: '+new Date(pix.expiraEm).toLocaleString('pt-BR'):''):'');
+    if(retry.hidden===Boolean(pix?.novaTentativaApos))retry.hidden=!pix?.novaTentativaApos;
+    const disabled=retrying||!pix?.novaTentativaApos||Date.now()<Date.parse(pix.novaTentativaApos);
+    if(retry.getAttribute('aria-disabled')!==String(disabled))retry.setAttribute('aria-disabled',String(disabled));
+    const details=byId('payment-details');
+    if(details.hidden)details.hidden=false;
+  }
+  retry.addEventListener('click',async()=>{
+    if(retry.getAttribute('aria-disabled')!=='false')return;
+    retrying=true;renderPayment(order);
+    setText('pix-feedback','Solicitando cobrança demonstrativa…');
+    try {
+      const csrf=document.querySelector('meta[name="_csrf"]');
+      const header=document.querySelector('meta[name="_csrf_header"]');
+      const response=await fetch('/api/pedidos/consulta/'+encodeURIComponent(token)+'/pix',
+        {method:'POST',cache:'no-store',headers:{[header.content]:csrf.content},signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw new Error('Nova cobrança indisponível.');
+      setText('pix-feedback','Nova cobrança solicitada.');
+    }catch(error){
+      setText('pix-feedback','Não foi possível confirmar a solicitação. Consulte o estado atualizado antes de tentar novamente.');
+    }finally{
+      if(inflight)await inflight;
+      await load();
+      retrying=false;
+      if(order)renderPayment(order);
+    }
+  });
   function load(){
     clearTimer();
     if(disposed||permanent)return Promise.resolve(order);
@@ -136,6 +177,7 @@
         order=data;
         if(!previous){byId('order-heading-title').textContent='Pedido registrado';renderSummary();button.disabled=false;}
         if(changed)applyStatus(order.status);
+        renderPayment(order);
         failures=0;if(!warning.hidden)warning.hidden=true;
         return order;
       }catch(error){

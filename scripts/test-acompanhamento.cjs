@@ -30,6 +30,11 @@ async function stop(){if(server&&server.exitCode===null)await new Promise(r=>{se
   const r=await page.request.post(base+'/api/pedidos',{headers:{...headers,'Idempotency-Key':require('node:crypto').randomUUID()},data:body});check(r.status()===201,'Create '+r.status());return r.json();
  }
  async function status(p,s){await admin.goto(base+'/admin/pedidos/'+p.id);await admin.locator('select[name=status]').selectOption(s);await admin.locator('form[action$="/status"] button').click();await admin.waitForLoadState('domcontentloaded');check(await admin.locator('.admin-alert.success').count()===1,'Admin transition '+s);}
+ async function receber(p){
+  await admin.goto(base+'/admin/pedidos/'+p.id);
+  await admin.locator('form[action$="/pagamento"] button').click();
+  check(await admin.locator('.admin-alert.success').count()===1,'Recebimento presencial');
+ }
  async function readyIcon(tipo){
   const icon=page.locator('#current-status-icon svg');
   check(await icon.isVisible(),tipo+' ready icon visible');
@@ -52,7 +57,7 @@ async function stop(){if(server&&server.exitCode===null)await new Promise(r=>{se
  await status(delivery,'EM_ENTREGA');await tick('EM_ENTREGA');check((await page.locator('[data-step="2"]').getAttribute('class')).includes('is-current'),'Motorcycle active');check(await page.locator('#review-order-button').isDisabled(),'Review blocked');
  // Close details with existing animation before reviewing later.
  await page.locator('#toggle-confirmed-details').click();await page.clock.runFor(1000);
- await status(delivery,'CONCLUIDO');await tick('CONCLUIDO');check(!(await page.locator('#review-order-button').isDisabled()),'Review enabled');
+ await receber(delivery);await status(delivery,'CONCLUIDO');await tick('CONCLUIDO');check(!(await page.locator('#review-order-button').isDisabled()),'Review enabled');
  let before=count;await page.clock.runFor(60000);check(count===before,'Terminal stops polling');
  await page.locator('#review-order-button').click();await page.clock.runFor(1000);
  await page.locator('#review-customer-name').fill('Autor etapa seis');await page.locator('#review-comment').fill('Pedido entregue corretamente');await page.locator('.review-stars-choice label').last().click();await page.locator('#review-consent').check();
@@ -73,7 +78,7 @@ async function stop(){if(server&&server.exitCode===null)await new Promise(r=>{se
  await admin.goto(base+'/admin/pedidos/'+pickup.id);check(await admin.locator('option[value=EM_ENTREGA]').count()===0,'No delivery action for pickup');
  const csrf=await admin.locator('input[name=_csrf]').first().getAttribute('value');
  const bad=await admin.request.post(base+'/admin/pedidos/'+pickup.id+'/status',{form:{_csrf:csrf,status:'EM_ENTREGA'}});check(bad.ok(),'Controlled rejection');check((await (await page.request.get(base+'/api/pedidos/consulta/'+pickup.referencia)).json()).status==='PRONTO','Manipulated pickup rejected');
- await status(pickup,'CONCLUIDO');await tick('CONCLUIDO');check((await page.locator('#current-status-label').textContent()).includes('Retirada'),'Pickup complete');check(!(await page.locator('#review-order-button').isDisabled()),'Pickup enables review');await admin.goto(base+'/admin/pedidos/'+pickup.id);check(await admin.locator('.order-status-history li').count()===4,'Pickup history');
+ await receber(pickup);await status(pickup,'CONCLUIDO');await tick('CONCLUIDO');check((await page.locator('#current-status-label').textContent()).includes('Retirada'),'Pickup complete');check(!(await page.locator('#review-order-button').isDisabled()),'Pickup enables review');await admin.goto(base+'/admin/pedidos/'+pickup.id);check(await admin.locator('.order-status-history li').count()===4,'Pickup history');
  const cancel=await create('RETIRADA');await page.goto(base+'/pedido-confirmado?view='+Math.random()+'#pedido='+cancel.referencia);await page.waitForFunction(()=>window.CafeAuroraPedido.getStatus()==='RECEBIDO');await status(cancel,'CANCELADO');await tick('CANCELADO');before=count;await page.clock.runFor(60000);check(count===before,'Cancel stops polling');check(await page.locator('#review-order-button').isDisabled(),'Cancel blocks review');
  await admin.goto(base+'/admin/pedidos/'+cancel.id);check(await admin.locator('.order-status-history li').count()===2,'Cancel history');
  const cancelToken=await admin.locator('input[name=_csrf]').first().getAttribute('value');

@@ -1,6 +1,7 @@
 package br.com.cafeaurora.service;
 
 import br.com.cafeaurora.dto.*;
+import br.com.cafeaurora.pagamento.PagamentoService;
 import br.com.cafeaurora.enums.TipoAtendimento;
 import br.com.cafeaurora.exception.*;
 import br.com.cafeaurora.model.*;
@@ -23,6 +24,7 @@ import java.util.stream.Collectors;
 @Service
 public class PedidoService {
     private final PedidoRepository pedidos;
+    private final PagamentoService pagamentos;
     private final HistoricoStatusPedidoService historico;
     private final ProdutoRepository produtos;
     private final CotacaoPedidoRepository cotacoes;
@@ -31,8 +33,9 @@ public class PedidoService {
     private final BigDecimal taxaEntrega;
     private final SecureRandom random = new SecureRandom();
     public PedidoService(PedidoRepository pedidos, ProdutoRepository produtos, CotacaoPedidoRepository cotacoes,
-        HistoricoStatusPedidoService historico, Validator validator, PlatformTransactionManager manager,
+        HistoricoStatusPedidoService historico, PagamentoService pagamentos, Validator validator, PlatformTransactionManager manager,
         @Value("${cafe.pedido.taxa-entrega:7.00}") BigDecimal taxaEntrega) {
+        this.pagamentos=pagamentos;
         this.historico=historico; this.pedidos=pedidos; this.produtos=produtos; this.cotacoes=cotacoes; this.validator=validator;
         this.transacao=new TransactionTemplate(manager);
         if(taxaEntrega.signum()<0 || taxaEntrega.scale()>2 || taxaEntrega.compareTo(new BigDecimal("999999.99"))>0)
@@ -56,7 +59,7 @@ public class PedidoService {
             throw new EntradaInvalidaException("Idempotency-Key obrigatório, entre 32 e 100 caracteres seguros");
         if(request.tipoAtendimento()==TipoAtendimento.ENTREGA && request.endereco()==null)
             throw new EntradaInvalidaException("Informe o endereço de entrega");
-        String idem=hash(chave), requisicao=hash(request.toString());
+        String idem=hash(chave), requisicao=hash(request.resumoIdempotencia());
         try {
             return transacao.execute(tx -> {
                 var anterior=pedidos.findByIdempotenciaHash(idem);
@@ -73,9 +76,11 @@ public class PedidoService {
                     request.endereco()==null ? null : request.endereco().formatado(), request.observacoes(),
                     request.tipoAtendimento(),request.formaPagamento(),taxa,token(),idem,requisicao,hash(request.cotacao()));
                 for(var item:itens) pedido.adicionarItem(validados.produtos().get(item.produtoId()),item.quantidade());
+                pedido.iniciarControleFinanceiro(request.trocoPara());
                 pedidos.saveAndFlush(pedido);
+                pagamentos.iniciar(pedido);
                 historico.registrar(pedido,null,"Sistema",br.com.cafeaurora.enums.OrigemStatusPedido.SISTEMA);
-                return PedidoResponse.de(pedido);
+                return resposta(pedido);
             });
         } catch(DataIntegrityViolationException ex) {
             // A restrição única é a proteção final contra concorrência. A transação
@@ -88,17 +93,20 @@ public class PedidoService {
                 }));
         }
     }
-    @Transactional(readOnly=true)
+    @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public PedidoResponse consultar(String referencia) {
         if(referencia==null || !referencia.matches("[A-Za-z0-9_-]{43}"))
             throw new RecursoNaoEncontradoException("Pedido não encontrado");
-        return pedidos.findByReferenciaPublica(referencia).map(PedidoResponse::de)
+        return pedidos.findByReferenciaPublica(referencia).map(this::resposta)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Pedido não encontrado"));
+    }
+    private PedidoResponse resposta(Pedido pedido) {
+        return PedidoResponse.de(pedido, pagamentos.consultarPix(pedido));
     }
     private PedidoResponse repetido(Pedido pedido,String requisicao) {
         if(!pedido.getRequisicaoHash().equals(requisicao))
             throw new RegraNegocioException("Chave de idempotência já utilizada com outros dados");
-        return PedidoResponse.de(pedido);
+        return resposta(pedido);
     }
     private void validar(Object request) {
         if(request==null || !validator.validate(request).isEmpty())

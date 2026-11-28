@@ -17,12 +17,15 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/admin")
 public class AdminPainelController {
     private final br.com.cafeaurora.service.HistoricoStatusPedidoService historico;
+    private final br.com.cafeaurora.pagamento.PagamentoService pagamentos;
     private final CategoriaService categorias;
     private final ProdutoService produtos;
     private final AdminPedidoService pedidos;
 
     public AdminPainelController(CategoriaService categorias, ProdutoService produtos,
-                                AdminPedidoService pedidos, br.com.cafeaurora.service.HistoricoStatusPedidoService historico) {
+                                AdminPedidoService pedidos, br.com.cafeaurora.service.HistoricoStatusPedidoService historico,
+                                br.com.cafeaurora.pagamento.PagamentoService pagamentos) {
+        this.pagamentos = pagamentos;
         this.historico=historico;
         this.categorias = categorias;
         this.produtos = produtos;
@@ -158,7 +161,9 @@ public class AdminPainelController {
     }
 
     @GetMapping("/pedidos/{id}")
-    public String pedido(@PathVariable Long id, Model model) {
+    public String pedido(@PathVariable Long id, Model model, jakarta.servlet.http.HttpServletResponse resposta) {
+        resposta.setHeader("Cache-Control", "no-store");
+        model.addAttribute("financeiro", pagamentos.detalhar(id));
         model.addAttribute("pedido", pedidos.detalhar(id));
         model.addAttribute("historico", historico.listar(id));
         return "admin/pedido";
@@ -174,6 +179,18 @@ public class AdminPainelController {
             flash.addFlashAttribute("erro", ex.getMessage());
         } catch (org.springframework.dao.PessimisticLockingFailureException ex) {
             flash.addFlashAttribute("erro", "Pedido em atualização por outro administrador. Consulte o estado atual e tente novamente.");
+        }
+        return "redirect:/admin/pedidos/" + id;
+    }
+
+    @PostMapping("/pedidos/{id}/pagamento")
+    public String confirmarPagamento(@PathVariable Long id, java.security.Principal administrador,
+                                     RedirectAttributes flash) {
+        try {
+            pagamentos.confirmarPresencial(id, administrador.getName());
+            flash.addFlashAttribute("sucesso", "Recebimento confirmado.");
+        } catch (RegraNegocioException ex) {
+            flash.addFlashAttribute("erro", ex.getMessage());
         }
         return "redirect:/admin/pedidos/" + id;
     }

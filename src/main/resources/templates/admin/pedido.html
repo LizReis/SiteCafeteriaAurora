@@ -93,6 +93,7 @@
                 </div>
 
                 <!-- Preserva o POST, o CSRF do Thymeleaf e as transições permitidas pelo serviço. -->
+                <p th:if="${pedido.restricaoFinanceira != null}" th:text="${pedido.restricaoFinanceira}"></p>
                 <form class="order-detail-status-form" method="post"
                       th:if="${!#lists.isEmpty(pedido.proximosStatus)}"
                       th:action="@{/admin/pedidos/{id}/status(id=${pedido.id})}">
@@ -109,6 +110,33 @@
                 <p class="order-detail-finished" th:if="${#lists.isEmpty(pedido.proximosStatus)}">
                     Este pedido foi finalizado e não permite novas alterações de status.
                 </p>
+
+                <section class="order-detail-items" aria-labelledby="order-finance-title">
+                    <h2 id="order-finance-title">Pagamento</h2>
+                    <p th:text="${pedido.pagamento + ' · ' + pedido.statusPagamento + ' · R$ ' + #numbers.formatDecimal(pedido.total, 1, 'POINT', 2, 'COMMA')}"></p>
+                    <p th:if="${financeiro.legado}">Pedido legado. O histórico financeiro anterior a esta etapa está indisponível.</p>
+                    <p th:if="${financeiro.devolucaoPendente}" role="status">Devolução pendente. O pagamento continua confirmado.</p>
+                    <p th:if="${financeiro.trocoPara != null}"
+                       th:text="${'Troco para R$ ' + #numbers.formatDecimal(financeiro.trocoPara, 1, 'POINT', 2, 'COMMA') + ' · Devolver R$ ' + #numbers.formatDecimal(financeiro.troco, 1, 'POINT', 2, 'COMMA')}"></p>
+                    <form method="post" th:if="${financeiro.confirmarPresencial}"
+                          th:action="@{/admin/pedidos/{id}/pagamento(id=${pedido.id})}">
+                        <button class="order-detail-update-button" type="submit">Confirmar recebimento presencial</button>
+                    </form>
+                    <h3 th:if="${!financeiro.cobrancas.isEmpty()}">Cobranças Pix demonstrativas</h3>
+                    <ul>
+                        <li th:each="c : ${financeiro.cobrancas}">
+                            <span th:text="${'Tentativa ' + c.tentativa + ' · ' + c.status + ' · ' + c.moeda + ' ' + c.valor}"></span>
+                            <span th:text="${' · Expiração UTC ' + c.expiraEm}"></span>
+                            <span th:if="${c.confirmadoEm != null}" th:text="${' · Confirmação UTC ' + c.confirmadoEm}"></span>
+                        </li>
+                    </ul>
+                    <h3>Histórico financeiro</h3>
+                    <p th:if="${financeiro.eventos.isEmpty()}">Nenhum evento financeiro registrado.</p>
+                    <ol id="financial-history">
+                        <li th:each="e : ${financeiro.eventos}"
+                            th:text="${e.tipo + ' · ' + e.ocorridoEm + ' · ' + e.origem + (e.responsavel != null ? ' · ' + e.responsavel : '') + ' · ' + (e.estadoAnterior != null ? e.estadoAnterior + ' → ' : '') + e.estadoNovo}"></li>
+                    </ol>
+                </section>
 
                 <section class="order-detail-items" aria-labelledby="order-items-title">
                     <div class="order-detail-section-heading">

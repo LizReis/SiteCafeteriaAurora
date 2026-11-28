@@ -64,6 +64,15 @@ class PedidoIntegracaoTests {
     MockHttpServletRequestBuilder postJson(String path,String body) {
         return post(path).session(session).header(csrf.getHeaderName(),csrf.getToken()).contentType("application/json").content(body);
     }
+    @Test void pixDesativadoNaoApareceENaoPodeSerSelecionadoDiretamente() throws Exception {
+        var base = request(TipoAtendimento.RETIRADA, linhas(1));
+        var pix = new PedidoRequest(base.nomeCliente(), base.telefoneCliente(), base.emailCliente(), base.tipoAtendimento(),
+            FormaPagamento.PIX, null, null, base.itens(), base.cotacao());
+        mvc.perform(get("/finalizar-pedido")).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("value=\"pix\""))));
+        mvc.perform(postJson("/api/pedidos", serializar(pix)).header("Idempotency-Key", chave()))
+            .andExpect(status().isBadRequest());
+    }
+
     @Test void entregaComMultiplosProdutosTotaisEHistorico() {
         var req=request(TipoAtendimento.ENTREGA,List.of(new ItemPedidoRequest(cafe.getId(),2),new ItemPedidoRequest(comida.getId(),1)));
         var resposta=service.criar(req,chave());

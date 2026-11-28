@@ -58,9 +58,14 @@
     });
     refreshQuote();
   }
+  const selectedPayment = () => form.querySelector('[name="pagamento"]:checked').value;
   function updatePayment() {
-    document.getElementById('card-fields').hidden=true;
-    document.getElementById('payment-message').textContent='A forma escolhida é uma intenção de pagamento. Pagamento pendente; não há cobrança online, QR Code ou coleta de dados de cartão.';
+    const method=selectedPayment();
+    document.getElementById('cash-fields').hidden=method!=='dinheiro';
+    form.elements.trocoPara.disabled=method!=='dinheiro';
+    text('payment-message', method==='pix'
+      ? 'Pagamento antecipado simulado. Nenhum valor será cobrado.'
+      : 'Pagamento presencial na entrega ou retirada. Cartões são aceitos somente presencialmente.');
   }
   delivery.addEventListener('change',updateDelivery);
   form.querySelectorAll('[name="pagamento"]').forEach(p=>p.addEventListener('change',updatePayment));
@@ -76,12 +81,13 @@
     if(quote.signature!==signature()) {await refreshQuote('Sacola alterada. Revise o novo resumo.');return;}
     busy=true;render();message('Registrando seu pedido…');
     const value=name=>form.elements[name].value.trim();
-    const payments={cartao:'CARTAO_CREDITO',pix:'PIX',dinheiro:'DINHEIRO'};
+    const payments={cartao:'CARTAO_CREDITO',debito:'CARTAO_DEBITO',pix:'PIX',dinheiro:'DINHEIRO'};
     const request={nomeCliente:value('nome'),telefoneCliente:value('telefone').replace(/\D/g,''),emailCliente:value('email'),
-      tipoAtendimento:type(),formaPagamento:payments[form.querySelector('[name="pagamento"]:checked').value],
+      tipoAtendimento:type(),formaPagamento:payments[selectedPayment()],
       endereco:type()==='ENTREGA'?{cep:value('cep').replace(/\D/g,''),logradouro:value('endereco'),numero:value('numero'),
         complemento:value('complemento'),bairro:value('bairro')}:null,
       observacoes:value('observacoes'),itens:lines(),cotacao:quote.cotacao};
+    if(selectedPayment()==='dinheiro' && value('trocoPara')) request.trocoPara=Number(value('trocoPara'));
     try {
       const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(request))))).map(b=>b.toString(16).padStart(2,'0')).join('');
       if(pending?.fingerprint!==fingerprint) pending={fingerprint,key:crypto.randomUUID(),quote};
