@@ -70,7 +70,9 @@
             <p id="pix-feedback" class="confirmed-demo-note" role="status"></p>
           </section>
         </section>
+        <p id="delivery-confirmation-feedback" class="confirmed-demo-note" role="status" hidden></p>
         <div class="confirmed-actions">
+          <button id="confirm-delivery" class="confirmed-review-button" type="button" hidden>Confirmar recebimento</button>
           <button id="review-order-button" class="confirmed-review-button" type="button" disabled
             aria-describedby="review-blocked-note">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
@@ -207,7 +209,7 @@
     </div>
   </main>
   <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
-  <script src="/js/pedido-confirmado.js" th:src="@{/js/pedido-confirmado.js(v='20261128-pagamentos')}" defer></script>
+  <script src="/js/pedido-confirmado.js" th:src="@{/js/pedido-confirmado.js(v='20261130-confirmacao')}" defer></script>
   <script src="/js/pedido-avaliacao.js" th:src="@{/js/pedido-avaliacao.js(v='20261113-review-5')}" defer></script>
   <script src="/js/footer.js" th:src="@{/js/footer.js(v=20261031)}" defer></script>
 </body>

@@ -58,7 +58,7 @@ public class PagamentoService {
     public void tentarNovamente(String referencia) {
         if (referencia == null || !referencia.matches("[A-Za-z0-9_-]{43}"))
             throw new RecursoNaoEncontradoException("Pedido não encontrado");
-        Pedido pedido = pedidos.buscarParaAvaliacao(referencia).orElseThrow(
+        Pedido pedido = pedidos.buscarPorReferenciaComLock(referencia).orElseThrow(
             () -> new RecursoNaoEncontradoException("Pedido não encontrado"));
         var ultima = ultima(pedido);
         Instant agora = agora();

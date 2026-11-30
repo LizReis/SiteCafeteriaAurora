@@ -159,6 +159,11 @@ public class Pedido {
         return null;
     }
 
+    public boolean podeConfirmarEntrega() {
+        return tipoAtendimento == TipoAtendimento.ENTREGA && status == StatusPedido.EM_ENTREGA
+            && proximosStatus().contains(StatusPedido.CONCLUIDO);
+    }
+
     public List<StatusPedido> proximosStatus() {
         return transicoesOperacionais().stream().filter(novo -> getRestricaoFinanceira() == null
             || (novo != StatusPedido.CONCLUIDO && novo != StatusPedido.EM_PREPARO)).toList();

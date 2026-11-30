@@ -31,6 +31,12 @@ public class PedidoController {
         return ResponseEntity.created(URI.create("/api/pedidos/consulta/"+resposta.referencia()))
             .cacheControl(CacheControl.noStore()).body(resposta);
     }
+    @PostMapping("/consulta/{referencia}/confirmar-entrega")
+    public ResponseEntity<Void> confirmarEntrega(@PathVariable String referencia) {
+        pedidos.confirmarEntrega(referencia);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
     @GetMapping("/consulta/{referencia}")
     public ResponseEntity<PedidoResponse> consultar(@PathVariable String referencia) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(pedidos.consultar(referencia));

@@ -1052,7 +1052,8 @@
 /* O consentimento usa controle nativo, sem o tamanho dos campos de texto. */
 #review-consent { width: auto; padding: 0; margin-right: 8px; }
 
-#retry-pix[hidden] {
+#retry-pix[hidden],
+.confirmed-actions #confirm-delivery[hidden] {
     display: none;
 }
 

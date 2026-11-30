@@ -31,6 +31,8 @@ import static org.hamcrest.Matchers.*;
 @SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:pedidos_tests;DB_CLOSE_DELAY=-1", "spring.jpa.open-in-view=false"})
 class PedidoIntegracaoTests {
     @Autowired PedidoService service;
+    @Autowired br.com.cafeaurora.service.AdminPedidoService admin;
+    @Autowired br.com.cafeaurora.pagamento.PagamentoService pagamentos;
     @Autowired PedidoRepository pedidos;
     @Autowired ItemPedidoRepository itensSalvos;
     @Autowired CotacaoPedidoRepository cotacoes;
@@ -43,7 +45,7 @@ class PedidoIntegracaoTests {
     Produto cafe, comida; Categoria categoria;
     final tools.jackson.databind.json.JsonMapper json=new tools.jackson.databind.json.JsonMapper();
     @BeforeEach void preparar() throws Exception {
-        jdbc.update("delete from historico_status_pedido");pedidos.deleteAll();cotacoes.deleteAll();produtos.deleteAll();categorias.deleteAll();
+        jdbc.update("delete from evento_financeiro");jdbc.update("delete from historico_status_pedido");pedidos.deleteAll();cotacoes.deleteAll();produtos.deleteAll();categorias.deleteAll();
         categoria=categorias.save(new Categoria("Cafés",null,true,TipoCardapio.CAFE,0));
         cafe=produtos.save(new Produto("Espresso", "Descrição",new BigDecimal("10.00"),"/img/cupEsquerdaCima.jpg",categoria,true,true));
         comida=produtos.save(new Produto("Croissant",null,new BigDecimal("15.50"),"/img/1320.jpg",categoria,true,true));
@@ -64,6 +66,49 @@ class PedidoIntegracaoTests {
     MockHttpServletRequestBuilder postJson(String path,String body) {
         return post(path).session(session).header(csrf.getHeaderName(),csrf.getToken()).contentType("application/json").content(body);
     }
+    @Test void clienteConfirmaEntregaPagaComCsrfEHistoricoUnico() throws Exception {
+        var pedido = service.criar(request(TipoAtendimento.ENTREGA, linhas(1)), chave());
+        String consulta = "/api/pedidos/consulta/" + pedido.referencia();
+        String acao = consulta + "/confirmar-entrega";
+
+        mvc.perform(postJson(acao, "")).andExpect(status().isConflict());
+        admin.atualizarStatus(pedido.id(), StatusPedido.EM_PREPARO);
+        admin.atualizarStatus(pedido.id(), StatusPedido.PRONTO);
+        admin.atualizarStatus(pedido.id(), StatusPedido.EM_ENTREGA);
+        mvc.perform(get(consulta)).andExpect(jsonPath("$.podeConfirmarEntrega").value(false));
+        mvc.perform(postJson(acao, "")).andExpect(status().isConflict());
+
+        pagamentos.confirmarPresencial(pedido.id(), "admin");
+        mvc.perform(get(consulta)).andExpect(jsonPath("$.podeConfirmarEntrega").value(true));
+        mvc.perform(post(acao)).andExpect(status().isForbidden());
+        mvc.perform(postJson("/api/pedidos/consulta/" + pedido.id() + "/confirmar-entrega", ""))
+            .andExpect(status().isNotFound());
+        mvc.perform(postJson(acao, "")).andExpect(status().isNoContent())
+            .andExpect(header().string("Cache-Control", "no-store")).andExpect(content().string(""));
+        mvc.perform(postJson(acao, "")).andExpect(status().isNoContent());
+        mvc.perform(get(consulta)).andExpect(jsonPath("$.status").value("CONCLUIDO"))
+            .andExpect(jsonPath("$.podeConfirmarEntrega").value(false));
+        assertEquals(1, jdbc.queryForObject(
+            "select count(*) from historico_status_pedido where pedido_id=? and status_novo='CONCLUIDO' and responsavel='Cliente'",
+            Integer.class, pedido.id()));
+    }
+
+    @Test void confirmacaoPublicaNaoConcluiRetiradaOuPedidoCancelado() throws Exception {
+        var retirada = service.criar(request(TipoAtendimento.RETIRADA, linhas(1)), chave());
+        pagamentos.confirmarPresencial(retirada.id(), "admin");
+        admin.atualizarStatus(retirada.id(), StatusPedido.EM_PREPARO);
+        admin.atualizarStatus(retirada.id(), StatusPedido.PRONTO);
+        mvc.perform(postJson("/api/pedidos/consulta/" + retirada.referencia() + "/confirmar-entrega", ""))
+            .andExpect(status().isConflict());
+        assertEquals(StatusPedido.PRONTO, service.consultar(retirada.referencia()).status());
+
+        var cancelado = service.criar(request(TipoAtendimento.ENTREGA, linhas(1)), chave());
+        admin.atualizarStatus(cancelado.id(), StatusPedido.CANCELADO);
+        mvc.perform(postJson("/api/pedidos/consulta/" + cancelado.referencia() + "/confirmar-entrega", ""))
+            .andExpect(status().isConflict());
+        assertEquals(StatusPedido.CANCELADO, service.consultar(cancelado.referencia()).status());
+    }
+
     @Test void pixDesativadoNaoApareceENaoPodeSerSelecionadoDiretamente() throws Exception {
         var base = request(TipoAtendimento.RETIRADA, linhas(1));
         var pix = new PedidoRequest(base.nomeCliente(), base.telefoneCliente(), base.emailCliente(), base.tipoAtendimento(),

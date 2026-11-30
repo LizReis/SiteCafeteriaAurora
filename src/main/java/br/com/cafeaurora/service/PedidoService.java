@@ -2,6 +2,8 @@ package br.com.cafeaurora.service;
 
 import br.com.cafeaurora.dto.*;
 import br.com.cafeaurora.pagamento.PagamentoService;
+import br.com.cafeaurora.enums.OrigemStatusPedido;
+import br.com.cafeaurora.enums.StatusPedido;
 import br.com.cafeaurora.enums.TipoAtendimento;
 import br.com.cafeaurora.exception.*;
 import br.com.cafeaurora.model.*;
@@ -95,11 +97,28 @@ public class PedidoService {
     }
     @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public PedidoResponse consultar(String referencia) {
-        if(referencia==null || !referencia.matches("[A-Za-z0-9_-]{43}"))
-            throw new RecursoNaoEncontradoException("Pedido não encontrado");
+        validarReferencia(referencia);
         return pedidos.findByReferenciaPublica(referencia).map(this::resposta)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Pedido não encontrado"));
     }
+    @Transactional
+    public void confirmarEntrega(String referencia) {
+        validarReferencia(referencia);
+        Pedido pedido = pedidos.buscarPorReferenciaComLock(referencia).orElseThrow(
+            () -> new RecursoNaoEncontradoException("Pedido não encontrado"));
+        if (pedido.getTipoAtendimento() == TipoAtendimento.ENTREGA && pedido.getStatus() == StatusPedido.CONCLUIDO)
+            return;
+        if (!pedido.podeConfirmarEntrega())
+            throw new RegraNegocioException("A confirmação ainda não está disponível para este pedido");
+        pedido.alterarStatus(StatusPedido.CONCLUIDO);
+        historico.registrar(pedido, StatusPedido.EM_ENTREGA, "Cliente", OrigemStatusPedido.SISTEMA);
+    }
+
+    private void validarReferencia(String referencia) {
+        if (referencia == null || !referencia.matches("[A-Za-z0-9_-]{43}"))
+            throw new RecursoNaoEncontradoException("Pedido não encontrado");
+    }
+
     private PedidoResponse resposta(Pedido pedido) {
         return PedidoResponse.de(pedido, pagamentos.consultarPix(pedido));
     }

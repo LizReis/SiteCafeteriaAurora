@@ -65,7 +65,7 @@ body.aurora-admin.admin-catalog-page {
     background: rgba(175,142,72,.12);
 }
 .admin-catalog-page .catalog-main {
-    width: min(966px, calc(100% - 40px));
+    width: min(1080px, calc(100% - 40px));
     margin: 0 auto;
     padding: 77px 0 100px;
 }
@@ -85,13 +85,12 @@ body.aurora-admin.admin-catalog-page {
 }
 .admin-catalog-page .catalog-grid {
     display: grid;
-    grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     gap: 32px;
 }
 .admin-catalog-page .catalog-card {
     min-width: 0;
-    min-height: 672px;
     padding: 34px 32px 28px;
     border: 1px solid #241b10;
     border-radius: 12px;
@@ -106,12 +105,19 @@ body.aurora-admin.admin-catalog-page {
     color: #a39d99;
     font: 400 12px/1.42 var(--fontMotserrat, sans-serif);
     max-width: 360px;
-    margin: 0 0 35px;
+    margin: 0 0 22px;
 }
 .admin-catalog-page .catalog-form {
-    display: flex;
-    flex-direction: column;
-    gap: 26px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px 24px;
+}
+.admin-catalog-page .catalog-form > :is(.catalog-description-field, .catalog-image-field, .catalog-checks, .catalog-check) {
+    grid-column: 1 / -1;
+}
+.admin-catalog-page .catalog-form > :is(.catalog-submit, .catalog-cancel) {
+    justify-self: start;
 }
 .admin-catalog-page .catalog-field {
     display: flex;
@@ -277,15 +283,6 @@ body.aurora-admin.admin-catalog-page {
     outline: 2px solid #af8e48;
     outline-offset: 3px;
 }
-.admin-catalog-page.admin-products-page .catalog-card {
-    min-height: 675px;
-}
-.admin-catalog-page.admin-products-page .catalog-form {
-    gap: 24px;
-}
-.admin-catalog-page.admin-products-page .catalog-card-description {
-    margin-bottom: 35px;
-}
 .admin-catalog-page .catalog-image-field .catalog-hint {
     margin: 3px 0 0;
     color: #a9a39e;
@@ -314,8 +311,8 @@ body.aurora-admin.admin-catalog-page {
     }
 }
 @media (max-width: 690px) {
-    .admin-catalog-page .catalog-grid {
-        grid-template-columns: 1fr;
+    .admin-catalog-page .catalog-form {
+        grid-template-columns: minmax(0, 1fr);
     }
     .admin-catalog-page .catalog-main {
         width: calc(100% - 30px);

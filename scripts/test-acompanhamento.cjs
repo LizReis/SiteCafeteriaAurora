@@ -57,7 +57,14 @@ async function stop(){if(server&&server.exitCode===null)await new Promise(r=>{se
  await status(delivery,'EM_ENTREGA');await tick('EM_ENTREGA');check((await page.locator('[data-step="2"]').getAttribute('class')).includes('is-current'),'Motorcycle active');check(await page.locator('#review-order-button').isDisabled(),'Review blocked');
  // Close details with existing animation before reviewing later.
  await page.locator('#toggle-confirmed-details').click();await page.clock.runFor(1000);
- await receber(delivery);await status(delivery,'CONCLUIDO');await tick('CONCLUIDO');check(!(await page.locator('#review-order-button').isDisabled()),'Review enabled');
+ const confirmar=page.locator('#confirm-delivery');
+ check(await confirmar.isHidden(),'Cannot confirm before payment');
+ await receber(delivery);await page.evaluate(()=>window.CafeAuroraPedido.refresh());
+ check(await confirmar.isVisible(),'Customer can confirm during delivery after payment');
+ await confirmar.click();
+ await page.waitForFunction(()=>window.CafeAuroraPedido.getStatus()==='CONCLUIDO');
+ check(await confirmar.isHidden(),'Confirmation removed after completion');
+ check(!(await page.locator('#review-order-button').isDisabled()),'Review enabled');
  let before=count;await page.clock.runFor(60000);check(count===before,'Terminal stops polling');
  await page.locator('#review-order-button').click();await page.clock.runFor(1000);
  await page.locator('#review-customer-name').fill('Autor etapa seis');await page.locator('#review-comment').fill('Pedido entregue corretamente');await page.locator('.review-stars-choice label').last().click();await page.locator('#review-consent').check();
@@ -69,12 +76,12 @@ async function stop(){if(server&&server.exitCode===null)await new Promise(r=>{se
  check(await page.locator('#review-comment').inputValue()==='Pedido entregue corretamente','Refresh preserves review fields');
  await page.locator('#review-submit').click();await page.waitForFunction(()=>document.querySelector('.confirmed-layout').classList.contains('is-thanks'));
  await page.reload();await page.waitForFunction(()=>window.CafeAuroraPedido.jaAvaliado());check(await page.locator('#review-order-button').isDisabled(),'Duplicate blocked after reload');
- await admin.goto(base+'/admin/pedidos/'+delivery.id);check(await admin.locator('.order-status-history li').count()===5,'5 persisted events');check((await admin.locator('.order-status-history').textContent()).includes('admin'),'Authenticated actor');
+ await admin.goto(base+'/admin/pedidos/'+delivery.id);check(await admin.locator('.order-status-history li').count()===5,'5 persisted events');check((await admin.locator('.order-status-history').textContent()).includes('admin'),'Authenticated actor');check(await admin.getByText('Confirmação pelo acompanhamento').isVisible(),'Customer completion in history');
  await stop();await start();await admin.goto(base+'/admin/pedidos/'+delivery.id); // auth session was lost on restart
  await admin.goto(base+'/admin/login');await admin.locator('[name=username]').fill('admin');await admin.locator('[name=password]').fill(password);await admin.locator('button[type=submit]').click();await admin.waitForURL('**/admin');await admin.goto(base+'/admin/pedidos/'+delivery.id);
  check(await admin.locator('.order-status-history li').count()===5,'History survives restart');await page.reload();await page.waitForFunction(()=>window.CafeAuroraPedido.jaAvaliado());check(await page.evaluate(()=>window.CafeAuroraPedido.getStatus())==='CONCLUIDO','Status survives restart');
  const pickup=await create('RETIRADA');await page.goto(base+'/pedido-confirmado?view='+Math.random()+'#pedido='+pickup.referencia);await page.waitForFunction(()=>window.CafeAuroraPedido.getStatus()==='RECEBIDO');
- await status(pickup,'EM_PREPARO');await tick('EM_PREPARO');await status(pickup,'PRONTO');await tick('PRONTO');check(await page.locator('#current-status-label').textContent()==='Pronto para retirada','Pickup ready');await readyIcon('RETIRADA');check(await page.locator('.tracking-steps').evaluate(e=>e.style.getPropertyValue('--tracking-progress'))===String(2/3),'Pickup PRONTO progress');check((await page.locator('[data-step="2"] .sr-only').textContent()).includes('retirada'),'Pickup icon label');
+ await status(pickup,'EM_PREPARO');await tick('EM_PREPARO');await status(pickup,'PRONTO');await tick('PRONTO');check(await page.locator('#current-status-label').textContent()==='Pronto para retirada','Pickup ready');check(await confirmar.isHidden(),'Pickup has no delivery action');await readyIcon('RETIRADA');check(await page.locator('.tracking-steps').evaluate(e=>e.style.getPropertyValue('--tracking-progress'))===String(2/3),'Pickup PRONTO progress');check((await page.locator('[data-step="2"] .sr-only').textContent()).includes('retirada'),'Pickup icon label');
  await admin.goto(base+'/admin/pedidos/'+pickup.id);check(await admin.locator('option[value=EM_ENTREGA]').count()===0,'No delivery action for pickup');
  const csrf=await admin.locator('input[name=_csrf]').first().getAttribute('value');
  const bad=await admin.request.post(base+'/admin/pedidos/'+pickup.id+'/status',{form:{_csrf:csrf,status:'EM_ENTREGA'}});check(bad.ok(),'Controlled rejection');check((await (await page.request.get(base+'/api/pedidos/consulta/'+pickup.referencia)).json()).status==='PRONTO','Manipulated pickup rejected');

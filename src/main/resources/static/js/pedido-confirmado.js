@@ -149,6 +149,29 @@
       if(order)renderPayment(order);
     }
   });
+  const confirmDelivery=byId('confirm-delivery');
+  const deliveryFeedback=byId('delivery-confirmation-feedback');
+  confirmDelivery.addEventListener('click',async()=>{
+    if (!order?.podeConfirmarEntrega || confirmDelivery.disabled) return;
+    confirmDelivery.disabled=true;
+    deliveryFeedback.hidden=false;
+    deliveryFeedback.textContent='Confirmando recebimento…';
+    try {
+      const csrf=document.querySelector('meta[name="_csrf"]');
+      const header=document.querySelector('meta[name="_csrf_header"]');
+      const response=await fetch('/api/pedidos/consulta/'+encodeURIComponent(token)+'/confirmar-entrega',
+        {method:'POST',cache:'no-store',headers:{[header.content]:csrf.content},signal:AbortSignal.timeout(10000)});
+      if (!response.ok) throw new Error('Confirmação indisponível');
+      deliveryFeedback.textContent='Recebimento confirmado.';
+    } catch {
+      deliveryFeedback.textContent='Não foi possível enviar a confirmação. Confira a situação e tente novamente se necessário.';
+    } finally {
+      if (inflight) await inflight;
+      await load();
+      if (order?.status==='CONCLUIDO') deliveryFeedback.textContent='Recebimento confirmado.';
+      confirmDelivery.disabled=false;
+    }
+  });
   function load(){
     clearTimer();
     if(disposed||permanent)return Promise.resolve(order);
@@ -178,6 +201,7 @@
         if(!previous){byId('order-heading-title').textContent='Pedido registrado';renderSummary();button.disabled=false;}
         if(changed)applyStatus(order.status);
         renderPayment(order);
+        if (confirmDelivery.hidden===Boolean(order.podeConfirmarEntrega)) confirmDelivery.hidden=!order.podeConfirmarEntrega;
         failures=0;if(!warning.hidden)warning.hidden=true;
         return order;
       }catch(error){

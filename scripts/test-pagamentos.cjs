@@ -116,6 +116,16 @@ async function stop() {
   const layout = await page.locator('.confirmed-layout').getAttribute('class');
   await stop();
   await start('--cafe.pix.atraso=2s');
+  // Aguarda o agendador real antes de avançar o relógio virtual do navegador.
+  let pagamentoRecuperado;
+  for (let i = 0; i < 40; i++) {
+    const response = await fetch(consulta(pix.referencia));
+    assert.equal(response.status, 200);
+    pagamentoRecuperado = await response.json();
+    if (pagamentoRecuperado.statusPagamento === 'CONFIRMADO') break;
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  assert.equal(pagamentoRecuperado.statusPagamento, 'CONFIRMADO');
   await page.unroute('**/api/pedidos/consulta/*');
   await page.clock.runFor(30000);
   await page.getByText(/Pagamento confirmado · Pix/).waitFor();
@@ -142,7 +152,7 @@ async function stop() {
   await status('PRONTO');
   assert.equal(await concluir.count(), 0);
   await recebimento.click();
-  assert(await admin.locator('#financial-history').getByText(/RECEBIMENTO_PRESENCIAL.*admin/).isVisible());
+  assert(await admin.locator('#financial-history [data-event=RECEBIMENTO_PRESENCIAL]').getByText(/admin/).isVisible());
   await status('CONCLUIDO');
 
   const card = await checkout('debito', true);
