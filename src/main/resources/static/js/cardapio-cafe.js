@@ -1,11 +1,12 @@
 // ANIMACOES CAFE AURORA — categorias em sequência e entrada ao rolar.
 (() => {
-  const ANIMATION_VERSION = '20261019-animacoes-3';
+  const ANIMATION_VERSION = '20261201-intro';
   const page = document.querySelector('.cafe-menu-page');
   if (!page) return;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let observer;
+  let animationStart = 0;
   const timers = new Set();
   const categories = Array.from(page.querySelectorAll('.coffee-category'));
   const visibleCategories = new Set();
@@ -32,7 +33,7 @@
       category.dataset.revealQueued = 'true';
 
       if (index === 0) {
-        const wait = Math.max(0, 3250 - performance.now());
+        const wait = Math.max(0, 3250 - (performance.now() - animationStart));
         schedule(() => {
           reveal(category);
           revealEligible();
@@ -62,6 +63,7 @@
   }
 
   function init() {
+    animationStart = performance.now();
     if (reducedMotion.matches || !('IntersectionObserver' in window)) {
       showAllCategories();
       return;
@@ -77,9 +79,13 @@
     categories.forEach(category => observer.observe(category));
   }
 
+  function start() {
+    if (window.AuroraIntro) window.AuroraIntro.ready.then(init);
+    else init();
+  }
   if (document.readyState === 'loading')
-    document.addEventListener('DOMContentLoaded', init, { once: true });
-  else init();
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
 
   if (typeof reducedMotion.addEventListener === 'function') {
     reducedMotion.addEventListener('change', event => {

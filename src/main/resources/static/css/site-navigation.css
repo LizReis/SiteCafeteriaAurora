@@ -22,23 +22,52 @@
     animation-play-state: paused !important;
 }
 
-.site-intro-active .site-intro::before {
+.site-intro-content {
+    display: grid;
+    justify-items: center;
+    gap: 28px;
+}
+
+.site-intro-logo {
+    display: block;
+    width: clamp(150px, 25vw, 250px);
+    height: auto;
+    animation: site-intro-logo 1.15s ease-in-out alternate infinite;
+}
+
+.site-intro-progress {
+    display: block;
+    position: relative;
+    width: 100px;
+    height: 2px;
+    overflow: hidden;
+    background: #292015;
+    border-radius: 2px;
+}
+
+.site-intro-progress::after {
     content: "";
-    width: clamp(122px, 20vw, 180px);
-    aspect-ratio: 393 / 240;
-    background: url("../img/logo-agrupada.svg") center / contain no-repeat;
-    animation: site-intro-logo .85s ease-in-out alternate infinite;
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 45%;
+    background: #b69a5c;
+    border-radius: inherit;
+    animation: site-intro-progress 1.2s ease-in-out infinite alternate;
 }
 
 @keyframes site-intro-logo {
-    from { opacity: .5; transform: scale(.96); }
+    from { opacity: .65; transform: scale(.97); }
     to { opacity: 1; transform: scale(1); }
 }
 
+@keyframes site-intro-progress {
+    from { transform: translateX(0); }
+    to { transform: translateX(122%); }
+}
+
 .menu-back {
-    width: min(1218px, 100%);
-    margin: clamp(24px, 5vw, 48px) auto 0;
-    padding-inline: clamp(12px, 4vw, 32px);
+    margin: clamp(24px, 5vw, 48px) 0 0;
+    padding: 0;
 }
 
 .menu-back-link {
@@ -61,5 +90,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .site-intro-active .site-intro::before { animation: none; }
+    .site-intro-logo, .site-intro-progress::after { animation: none; }
 }

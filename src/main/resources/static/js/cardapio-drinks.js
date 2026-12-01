@@ -5,11 +5,12 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const categories = Array.from(page.querySelectorAll('.drink-category'));
   let observer;
+  let animationStart = 0;
   const timers = new Set();
   const visibleCategories = new Set();
   const scheduled = new Set();
   let previousRevealAt = 0;
-  const VERSION = '20261028-drinks-animacoes-2';
+  const VERSION = '20261201-intro';
 
   function schedule(fn, delay) {
     const id = window.setTimeout(() => { timers.delete(id); fn(); }, delay);
@@ -31,7 +32,7 @@
 
       scheduled.add(category);
       const wait = index === 0
-        ? Math.max(0, 3250 - performance.now())
+        ? Math.max(0, 3250 - (performance.now() - animationStart))
         : Math.max(0, 1750 - (performance.now() - previousRevealAt));
       schedule(() => reveal(category), wait);
     });
@@ -46,6 +47,7 @@
   }
 
   function init() {
+    animationStart = performance.now();
     if (reducedMotion.matches || !('IntersectionObserver' in window)) {
       showAll();
       return;
@@ -61,8 +63,12 @@
     categories.forEach(category => observer.observe(category));
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
-  else init();
+  function start() {
+    if (window.AuroraIntro) window.AuroraIntro.ready.then(init);
+    else init();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
 
   reducedMotion.addEventListener?.('change', event => {
     if (event.matches) showAll();

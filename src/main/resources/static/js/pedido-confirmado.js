@@ -246,5 +246,6 @@
   window.addEventListener('pagehide',()=>{disposed=true;clearTimer();controller?.abort();});
   window.addEventListener('pageshow',event=>{if(event.persisted){disposed=false;if(!terminal())load();}});
   window.CafeAuroraPedido=Object.freeze({getStatus:()=>order?.status || null,jaAvaliado:()=>Boolean(order?.jaAvaliado),refresh:load});
-  load();
+  const initialLoad = load();
+  window.AuroraIntro?.waitFor(initialLoad);
 })();

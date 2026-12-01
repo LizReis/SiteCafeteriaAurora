@@ -8,31 +8,80 @@
     <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
     <meta name="theme-color" content="#000000">
     <title th:text="${pageTitle}">Café Aurora</title>
+    <link rel="preload" as="image" th:href="@{/img/logo-agrupada.svg}">
     <script th:attr="data-page=${pageStylesheet}">
         (() => {
             const page = document.currentScript.dataset.page;
             if (!page) return;
-            const key = 'aurora.intro:' + page;
+            const key = 'aurora.intro:v2:' + page;
             try {
                 if (sessionStorage.getItem(key)) return;
-                sessionStorage.setItem(key, '1');
             } catch {
-                // Se o armazenamento estiver bloqueado, mostre a página imediatamente.
+                // Sem armazenamento, a navegação continua normalmente.
                 return;
             }
+
             const root = document.documentElement;
+            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const minimum = reduced ? 350 : 1800;
+            const pending = [];
+            let release;
+            let finished = false;
+            let visibleAt = 0;
+            const ready = new Promise(resolve => { release = resolve; });
+            window.AuroraIntro = {
+                ready,
+                waitFor: promise => {
+                    if (!finished) pending.push(Promise.resolve(promise).catch(() => {}));
+                }
+            };
             root.classList.add('site-intro-active');
-            const started = performance.now();
-            const minimum = matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 600;
-            const finish = () => root.classList.remove('site-intro-active');
-            const limit = setTimeout(finish, 1800);
-            document.addEventListener('DOMContentLoaded', () => {
+
+            const finish = () => {
+                if (finished) return;
+                finished = true;
                 clearTimeout(limit);
-                setTimeout(finish, Math.max(0, minimum - (performance.now() - started)));
+                try { sessionStorage.setItem(key, '1'); } catch {}
+                root.classList.remove('site-intro-active');
+                release();
+            };
+            // Evita bloquear a navegação se alguma imagem, fonte ou API não responder.
+            const limit = setTimeout(finish, 12000);
+            const loaded = new Promise(resolve => {
+                if (document.readyState === 'complete') resolve();
+                else window.addEventListener('load', resolve, { once: true });
+            });
+            const decode = img => img.decode
+                ? img.decode().catch(() => {})
+                : Promise.resolve();
+
+            document.addEventListener('DOMContentLoaded', async () => {
+                const logo = document.querySelector('.site-intro-logo');
+                if (logo) await decode(logo);
+                // A duração mínima conta a partir de uma pintura com a logo disponível.
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                visibleAt = performance.now();
+
+                // Antecipe somente imagens lazy que já estão na primeira área visível.
+                const visibleImages = [...document.querySelectorAll('img[loading="lazy"]')]
+                    .filter(img => {
+                        const rect = img.getBoundingClientRect();
+                        return rect.bottom >= 0 && rect.top < window.innerHeight;
+                    });
+                visibleImages.forEach(img => { img.loading = 'eager'; });
+
+                await loaded;
+                await Promise.allSettled([
+                    document.fonts ? document.fonts.ready : Promise.resolve(),
+                    ...visibleImages.map(decode),
+                    ...pending
+                ]);
+                const remaining = Math.max(0, minimum - (performance.now() - visibleAt));
+                setTimeout(finish, remaining);
             }, { once: true });
         })();
     </script>
-    <link rel="stylesheet" th:href="@{/css/site-navigation.css(v=1)}">
+    <link rel="stylesheet" th:href="@{/css/site-navigation.css(v=2)}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="/css/style.css" th:href="@{/css/style.css}">
@@ -45,7 +94,12 @@
 </head>
 <body>
 <th:block th:fragment="siteHeader">
-    <div id="site-intro" class="site-intro" aria-hidden="true"></div>
+    <div id="site-intro" class="site-intro" aria-hidden="true">
+        <div class="site-intro-content">
+            <img class="site-intro-logo" src="/img/logo-agrupada.svg" th:src="@{/img/logo-agrupada.svg}" alt="" width="393" height="240">
+            <span class="site-intro-progress"></span>
+        </div>
+    </div>
     <header class="site-header">
         <div class="logo">
             <a class="header-brand-link" href="/" th:href="@{/}">Café Aurora</a>
