@@ -47,6 +47,7 @@
       </section>
       <p class="menu-empty" th:if="${#lists.isEmpty(secoes)}">Cardápio em atualização.</p>
   </div>
+  <div th:replace="~{fragments/layout :: menuBack(@{/cardapio}, 'Voltar aos cardápios')}"></div>
 </main>
 <script src="/js/cardapio-cafe.js" th:src="@{/js/cardapio-cafe.js(v='20261019-animacoes-3')}" defer></script>
   <footer th:replace="~{fragments/layout :: siteFooter}"></footer>

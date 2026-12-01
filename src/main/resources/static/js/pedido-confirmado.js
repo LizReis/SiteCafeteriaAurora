@@ -151,24 +151,48 @@
   });
   const confirmDelivery=byId('confirm-delivery');
   const deliveryFeedback=byId('delivery-confirmation-feedback');
+  function showDeliveryFeedback(state, message) {
+    deliveryFeedback.dataset.state=state;
+    deliveryFeedback.textContent=message;
+  }
+  async function sendDeliveryConfirmation() {
+    const csrf=document.querySelector('meta[name="_csrf"]');
+    const header=document.querySelector('meta[name="_csrf_header"]');
+    const url='/api/pedidos/consulta/'+encodeURIComponent(token)+'/confirmar-entrega';
+    const send=(name,value)=>fetch(url,{
+      method:'POST',cache:'no-store',headers:{[name]:value},signal:AbortSignal.timeout(10000)
+    });
+    if (header?.content && csrf?.content) {
+      const response=await send(header.content,csrf.content);
+      if (response.status!==403) return response;
+    }
+    // Uma página aberta pode continuar consultando mesmo depois de perder a sessão CSRF.
+    const renewal=await fetch('/api/pedidos/csrf',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if (!renewal.ok) throw new Error('Sessão indisponível');
+    const fresh=await renewal.json();
+    if(header)header.content=fresh.header;
+    if(csrf)csrf.content=fresh.token;
+    return send(fresh.header,fresh.token);
+  }
   confirmDelivery.addEventListener('click',async()=>{
     if (!order?.podeConfirmarEntrega || confirmDelivery.disabled) return;
     confirmDelivery.disabled=true;
-    deliveryFeedback.hidden=false;
-    deliveryFeedback.textContent='Confirmando recebimento…';
+    showDeliveryFeedback('pending','Confirmando recebimento…');
     try {
-      const csrf=document.querySelector('meta[name="_csrf"]');
-      const header=document.querySelector('meta[name="_csrf_header"]');
-      const response=await fetch('/api/pedidos/consulta/'+encodeURIComponent(token)+'/confirmar-entrega',
-        {method:'POST',cache:'no-store',headers:{[header.content]:csrf.content},signal:AbortSignal.timeout(10000)});
-      if (!response.ok) throw new Error('Confirmação indisponível');
-      deliveryFeedback.textContent='Recebimento confirmado.';
+      const response=await sendDeliveryConfirmation();
+      if (response.status!==204) throw new Error('Confirmação indisponível');
+      if (inflight) await inflight;
+      clearTimer();
+      order.podeConfirmarEntrega=false;
+      if (order.status!=='CONCLUIDO') applyStatus('CONCLUIDO');
+      confirmDelivery.hidden=true;
+      showDeliveryFeedback('success','Recebimento confirmado.');
     } catch {
-      deliveryFeedback.textContent='Não foi possível enviar a confirmação. Confira a situação e tente novamente se necessário.';
-    } finally {
       if (inflight) await inflight;
       await load();
-      if (order?.status==='CONCLUIDO') deliveryFeedback.textContent='Recebimento confirmado.';
+      if (order?.status==='CONCLUIDO') showDeliveryFeedback('success','Recebimento confirmado.');
+      else showDeliveryFeedback('error','Não foi possível enviar a confirmação. Confira a situação e tente novamente se necessário.');
+    } finally {
       confirmDelivery.disabled=false;
     }
   });

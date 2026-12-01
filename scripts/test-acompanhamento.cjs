@@ -16,7 +16,8 @@ async function start(){
 async function stop(){if(server&&server.exitCode===null)await new Promise(r=>{server.once('exit',r);server.kill('SIGTERM');});}
 (async()=>{
  await start();browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
- const context=await browser.newContext({reducedMotion:'reduce'}),page=await context.newPage(),admin=await context.newPage();
+ const context=await browser.newContext({reducedMotion:'reduce'}),page=await context.newPage();
+ const admin=await browser.newPage({reducedMotion:'reduce'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await admin.goto(base+'/admin/login');await admin.locator('[name=username]').fill('admin');await admin.locator('[name=password]').fill(password);await admin.locator('button[type=submit]').click();await admin.waitForURL('**/admin');
  async function create(tipo){
@@ -52,6 +53,10 @@ async function stop(){if(server&&server.exitCode===null)await new Promise(r=>{se
  await page.clock.runFor(15000);await page.waitForFunction(()=>window.CafeAuroraPedido.getStatus()==='RECEBIDO');await page.waitForTimeout(200);
  check(await page.evaluate(()=>window.mutations)===0,'Unchanged response does not render');
  await page.locator('#toggle-confirmed-details').click();await page.clock.runFor(1000);const layout=await page.locator('.confirmed-layout').getAttribute('class');
+ const resumo=await page.locator('#confirmed-summary').boundingBox();
+ const acompanhamento=await page.locator('.tracking-card').boundingBox();
+ check(Math.abs(resumo.y-acompanhamento.y)<=3,'Summary aligns with tracking card on desktop');
+ await page.screenshot({path:path.join(dir,'detalhes-desktop.png'),fullPage:true});
  await status(delivery,'EM_PREPARO');await tick('EM_PREPARO');check(await page.locator('.confirmed-layout').getAttribute('class')===layout,'Summary stays open');
  await status(delivery,'PRONTO');await tick('PRONTO');check(!(await page.locator('[data-step="2"]').getAttribute('class')).includes('is-current'),'Motorcycle inactive PRONTO');check((await page.locator('#current-status-label').textContent()).includes('aguardando'),'Ready copy');await readyIcon('ENTREGA');check(!(await page.locator('[data-step="2"]').getAttribute('class')).includes('is-done'),'Motorcycle not completed before dispatch');check(await page.locator('.tracking-steps').evaluate(e=>e.style.getPropertyValue('--tracking-progress'))===String(1/3),'Delivery PRONTO progress stays at preparation');
  await status(delivery,'EM_ENTREGA');await tick('EM_ENTREGA');check((await page.locator('[data-step="2"]').getAttribute('class')).includes('is-current'),'Motorcycle active');check(await page.locator('#review-order-button').isDisabled(),'Review blocked');
@@ -61,8 +66,24 @@ async function stop(){if(server&&server.exitCode===null)await new Promise(r=>{se
  check(await confirmar.isHidden(),'Cannot confirm before payment');
  await receber(delivery);await page.evaluate(()=>window.CafeAuroraPedido.refresh());
  check(await confirmar.isVisible(),'Customer can confirm during delivery after payment');
+ const postConfirmacao='**/confirmar-entrega';
+ const feedback=page.locator('#delivery-confirmation-feedback');
+ await page.route(postConfirmacao,route=>route.abort('failed'));
+ await confirmar.click();
+ await feedback.filter({hasText:'Não foi possível enviar a confirmação.'}).waitFor();
+ check(await page.evaluate(()=>window.CafeAuroraPedido.getStatus())==='EM_ENTREGA','Network failure leaves order in delivery');
+ check(await page.locator('#review-order-button').isDisabled(),'Network failure does not release review');
+ await feedback.screenshot({path:path.join(dir,'confirmacao-erro.png')});
+ await page.unroute(postConfirmacao);
+
+ const respostas=[];
+ page.on('response',r=>{if(r.url().endsWith('/confirmar-entrega')&&r.request().method()==='POST')respostas.push(r.status());});
+ await context.clearCookies({name:'JSESSIONID'});
  await confirmar.click();
  await page.waitForFunction(()=>window.CafeAuroraPedido.getStatus()==='CONCLUIDO');
+ check(respostas.join(',')==='403,204','Stale CSRF is renewed with exactly one retry');
+ await feedback.filter({hasText:'Recebimento confirmado.'}).waitFor();
+ await feedback.screenshot({path:path.join(dir,'confirmacao-sucesso.png')});
  check(await confirmar.isHidden(),'Confirmation removed after completion');
  check(!(await page.locator('#review-order-button').isDisabled()),'Review enabled');
  let before=count;await page.clock.runFor(60000);check(count===before,'Terminal stops polling');

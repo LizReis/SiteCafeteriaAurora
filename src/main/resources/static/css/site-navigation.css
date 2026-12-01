@@ -1,0 +1,65 @@
+.site-intro {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    place-items: center;
+    background: #000;
+}
+
+.site-intro-active .site-intro {
+    display: grid;
+}
+
+.site-intro-active body > :not(.site-intro) {
+    visibility: hidden;
+}
+
+.site-intro-active body > :not(.site-intro),
+.site-intro-active body > :not(.site-intro) *,
+.site-intro-active body > :not(.site-intro) *::before,
+.site-intro-active body > :not(.site-intro) *::after {
+    animation-play-state: paused !important;
+}
+
+.site-intro-active .site-intro::before {
+    content: "";
+    width: clamp(122px, 20vw, 180px);
+    aspect-ratio: 393 / 240;
+    background: url("../img/logo-agrupada.svg") center / contain no-repeat;
+    animation: site-intro-logo .85s ease-in-out alternate infinite;
+}
+
+@keyframes site-intro-logo {
+    from { opacity: .5; transform: scale(.96); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.menu-back {
+    width: min(1218px, 100%);
+    margin: clamp(24px, 5vw, 48px) auto 0;
+    padding-inline: clamp(12px, 4vw, 32px);
+}
+
+.menu-back-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border: 1px solid #5d4a2c;
+    border-radius: 8px;
+    color: #dbc18b;
+    font: 400 14px/1.4 var(--fontMotserrat, sans-serif);
+    text-decoration: none;
+}
+
+.menu-back-link:hover,
+.menu-back-link:focus-visible {
+    border-color: currentColor;
+    background: #21190f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site-intro-active .site-intro::before { animation: none; }
+}

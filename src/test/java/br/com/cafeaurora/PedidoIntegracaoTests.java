@@ -83,7 +83,14 @@ class PedidoIntegracaoTests {
         mvc.perform(post(acao)).andExpect(status().isForbidden());
         mvc.perform(postJson("/api/pedidos/consulta/" + pedido.id() + "/confirmar-entrega", ""))
             .andExpect(status().isNotFound());
-        mvc.perform(postJson(acao, "")).andExpect(status().isNoContent())
+        var renovacao = mvc.perform(get("/api/pedidos/csrf"))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store")).andReturn();
+        var credenciais = json.readTree(renovacao.getResponse().getContentAsString());
+        var novaSessao = (MockHttpSession) renovacao.getRequest().getSession(false);
+        mvc.perform(post(acao).session(novaSessao).header(csrf.getHeaderName(), csrf.getToken()))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(acao).session(novaSessao).header(credenciais.get("header").asText(), credenciais.get("token").asText()))
+            .andExpect(status().isNoContent())
             .andExpect(header().string("Cache-Control", "no-store")).andExpect(content().string(""));
         mvc.perform(postJson(acao, "")).andExpect(status().isNoContent());
         mvc.perform(get(consulta)).andExpect(jsonPath("$.status").value("CONCLUIDO"))

@@ -127,8 +127,13 @@ async function stop() {
   }
   assert.equal(pagamentoRecuperado.statusPagamento, 'CONFIRMADO');
   await page.unroute('**/api/pedidos/consulta/*');
-  await page.clock.runFor(30000);
-  await page.getByText(/Pagamento confirmado · Pix/).waitFor();
+  const confirmado = page.getByText(/Pagamento confirmado · Pix/);
+  // Avança o backoff virtual em etapas para o I/O real do polling responder.
+  for (let i = 0; i < 65 && !(await confirmado.isVisible()); i++) {
+    await page.clock.runFor(1000);
+    await page.waitForTimeout(50);
+  }
+  await confirmado.waitFor();
   assert(!(await aviso.isVisible()));
   assert.equal(await page.locator('.confirmed-layout').getAttribute('class'), layout);
   assert.equal(await page.evaluate(() => window.CafeAuroraPedido.getStatus()), 'RECEBIDO');
