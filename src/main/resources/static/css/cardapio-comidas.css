@@ -13,14 +13,14 @@
     padding: clamp(75px, 6vw, 88px) 0 110px
 }
 
-/* Os arquivos contêm margens transparentes. O deslocamento encosta
-   a parte visível dos sanduíches nas bordas, sem cobrir os controles. */
+/* A arte começa na altura da introdução (just food). O deslocamento
+   vertical compensa a margem transparente interna dos SVGs. */
 .food-menu {
     --food-art-width: min(55vw, 900px);
 }
 
-.food-menu::before,
-.food-menu::after {
+.food-intro::before,
+.food-intro::after {
     content: "";
     position: absolute;
     top: calc(var(--food-art-width) * -.24);
@@ -33,27 +33,27 @@
     z-index: -1;
 }
 
-.food-menu::before {
-    left: calc(var(--food-art-width) * -.34);
+.food-intro::before {
+    left: calc((100% - 100vw) / 2 - var(--food-art-width) * .34);
     background-image: url('/img/pao-esquerda.svg');
 }
 
-.food-menu::after {
-    right: calc(var(--food-art-width) * -.32);
+.food-intro::after {
+    right: calc((100% - 100vw) / 2 - var(--food-art-width) * .32);
     aspect-ratio: 847 / 1184;
     background-image: url('/img/pao-direita.svg');
 }
 
 @media (max-width: 1000px) {
-    .food-menu::before,
-    .food-menu::after {
+    .food-intro::before,
+    .food-intro::after {
         opacity: .45;
     }
 }
 
 @media (max-width: 600px) {
-    .food-menu::before,
-    .food-menu::after {
+    .food-intro::before,
+    .food-intro::after {
         display: none;
     }
 }
@@ -76,6 +76,7 @@
 }
 
 .food-intro {
+    position: relative;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
