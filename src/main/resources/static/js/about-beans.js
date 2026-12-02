@@ -12,6 +12,7 @@
 
   const sprite = new Image();
   sprite.src = '/img/graos-aurora-sprites.webp';
+  if (sprite.decode) window.AuroraIntro?.waitFor(sprite.decode());
   const regions = [[3,6,46,39],[57,3,42,46]];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const particles = [];
@@ -85,5 +86,7 @@
     visible=entries.some(x=>x.isIntersecting);
   },{threshold:0}).observe(section);
   else visible=true;
-  requestAnimationFrame(frame);
+  const start = () => requestAnimationFrame(frame);
+  if (window.AuroraIntro) window.AuroraIntro.ready.then(start);
+  else start();
 })();

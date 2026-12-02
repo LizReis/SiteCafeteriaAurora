@@ -40,30 +40,29 @@
           </div>
           <fieldset class="payment-methods">
             <legend class="sr-only">Forma de pagamento</legend>
+            <label class="payment-option" th:if="${pixDisponivel}">
+              <input type="radio" name="pagamento" value="pix">
+              <span class="payment-label"><img class="payment-icon payment-icon-pix" src="/img/icon-pix.svg" th:src="@{/img/icon-pix.svg}" alt="" aria-hidden="true" width="16" height="16"><span>Pix demonstrativo</span></span>
+            </label>
             <label class="payment-option">
               <input type="radio" name="pagamento" value="cartao">
-              <span class="payment-label"><svg class="payment-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 10h20M6 16h5"/></svg><span>Cartão (crédito)</span></span>
+              <span class="payment-label"><svg class="payment-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 10h20M6 16h5"/></svg><span>Crédito presencial</span></span>
             </label>
             <label class="payment-option">
-              <input type="radio" name="pagamento" value="pix" checked>
-              <span class="payment-label"><img class="payment-icon payment-icon-pix" src="/img/icon-pix.svg" th:src="@{/img/icon-pix.svg}" alt="" aria-hidden="true" width="16" height="16"><span>PIX</span></span>
+              <input type="radio" name="pagamento" value="debito">
+              <span class="payment-label"><svg class="payment-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 10h20M6 16h5"/></svg><span>Débito presencial</span></span>
             </label>
             <label class="payment-option">
-              <input type="radio" name="pagamento" value="dinheiro">
-              <span class="payment-label"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-cash payment-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/><path d="M0 4a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm3 0a2 2 0 0 1-2 2v4a2 2 0 0 1 2 2h10a2 2 0 0 1 2-2V6a2 2 0 0 1-2-2z"/></svg><span>Dinheiro</span></span>
+              <input type="radio" name="pagamento" value="dinheiro" checked>
+              <span class="payment-label"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-cash payment-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/><path d="M0 4a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm3 0a2 2 0 0 1-2 2v4a2 2 0 0 1 2 2h10a2 2 0 0 1 2-2V6a2 2 0 0 1-2-2z"/></svg><span>Dinheiro presencial</span></span>
             </label>
           </fieldset>
-          <div class="card-fields" id="card-fields" hidden>
-            <div class="form-grid two">
-              <label class="span-all">Número do cartão:
-                <input disabled placeholder="Pagamento online ainda não disponível">
-              </label>
-              <label>Validade:<input disabled placeholder="MM/AA"></label>
-              <label>CVV:<input disabled placeholder="•••"></label>
-              <label class="span-all">Nome no cartão:<input disabled></label>
-            </div>
+          <div id="cash-fields" class="form-grid">
+            <label for="troco-para">Troco para quanto? (opcional)
+              <input id="troco-para" name="trocoPara" type="number" inputmode="decimal" min="0" max="99999999.99" step="0.01">
+            </label>
           </div>
-          <p id="payment-message" class="payment-notice">A forma escolhida será registrada; o pagamento permanece pendente. Não há cobrança online.</p>
+          <p id="payment-message" class="payment-notice">Pagamento presencial na entrega ou retirada.</p>
         </section>
 
         <section id="endereco-entrega" class="checkout-card" aria-labelledby="entrega-titulo">
@@ -122,7 +121,7 @@
         <button type="submit" form="checkout-form" class="order-cta" id="confirm-order">
           Confirmar pedido <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M13 5l7 7-7 7"/></svg>
         </button>
-        <p class="checkout-security">♙ &nbsp;Pedido registrado no sistema — pagamento pendente, sem cobrança online.</p>
+        <p class="checkout-security">♙ &nbsp;O pagamento por cartão é sempre presencial.</p>
         <button type="button" id="refresh-quote" class="checkout-back">Atualizar resumo</button>
         <p id="checkout-feedback" role="status" aria-live="polite" hidden></p>
         <a class="checkout-back" href="/sacola-pedido.html" th:href="@{/sacola-pedido.html}">← Voltar ao carrinho</a>
@@ -132,7 +131,7 @@
 </main>
 
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
-<script src="/js/finalizar-pedido.js" th:src="@{/js/finalizar-pedido.js(v='20261031-checkout-1')}" defer></script>
-<script src="/js/footer.js" th:src="@{/js/footer.js(v=20261031)}" defer></script>
+<script src="/js/finalizar-pedido.js" th:src="@{/js/finalizar-pedido.js(v='20261201-intro3')}" defer></script>
+<script src="/js/footer.js" th:src="@{/js/footer.js(v=20261201-intro3)}" defer></script>
 </body>
 </html>

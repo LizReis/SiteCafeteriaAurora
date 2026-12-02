@@ -63,9 +63,16 @@
             <p id="current-status-description">Aguarde a consulta ao servidor.</p>
           </div>
           <p id="order-reference" class="confirmed-demo-note" role="status">Consultando pedido registrado…</p>
-          <p id="order-payment" class="confirmed-demo-note"></p>
+          <section aria-label="Pagamento" id="payment-details" hidden>
+            <p id="order-payment" class="confirmed-demo-note" role="status"></p>
+            <p id="order-pix" class="confirmed-demo-note"></p>
+            <button id="retry-pix" class="confirmed-details-button" type="button" hidden>Gerar nova cobrança demonstrativa</button>
+            <p id="pix-feedback" class="confirmed-demo-note" role="status"></p>
+          </section>
         </section>
         <div class="confirmed-actions">
+          <p id="delivery-confirmation-feedback" class="delivery-confirmation-feedback" role="status"></p>
+          <button id="confirm-delivery" class="confirmed-review-button" type="button" hidden>Confirmar recebimento</button>
           <button id="review-order-button" class="confirmed-review-button" type="button" disabled
             aria-describedby="review-blocked-note">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"
@@ -202,9 +209,9 @@
     </div>
   </main>
   <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
-  <script src="/js/pedido-confirmado.js" th:src="@{/js/pedido-confirmado.js(v='20261113-progress-5')}" defer></script>
+  <script src="/js/pedido-confirmado.js" th:src="@{/js/pedido-confirmado.js(v='20261201-intro')}" defer></script>
   <script src="/js/pedido-avaliacao.js" th:src="@{/js/pedido-avaliacao.js(v='20261113-review-5')}" defer></script>
-  <script src="/js/footer.js" th:src="@{/js/footer.js(v=20261031)}" defer></script>
+  <script src="/js/footer.js" th:src="@{/js/footer.js(v=20261201-intro3)}" defer></script>
 </body>
 
 </html>

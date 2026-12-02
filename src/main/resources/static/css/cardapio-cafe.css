@@ -409,44 +409,44 @@
 @media (prefers-reduced-motion: no-preference) {
 
     /* A logo ganha foco e opacidade sem vir de nenhuma direção. */
-    .cafe-menu-page .coffee-menu-brand img {
+    html:not(.menu-animations-seen) .cafe-menu-page .coffee-menu-brand img {
         animation: aurora-logo-reveal 1.35s cubic-bezier(.18, .8, .25, 1) .10s both;
     }
 
     /* O texto manuscrito é desvelado progressivamente, como traços de tinta. */
-    .cafe-menu-page .cafe-script-heading>span:first-child {
+    html:not(.menu-animations-seen) .cafe-menu-page .cafe-script-heading>span:first-child {
         display: inline-block;
         clip-path: inset(-8px 100% -8px 0);
         animation: aurora-ink-writing 1.45s cubic-bezier(.43, 0, .23, 1) 1.00s both;
     }
 
     /* A linha só começa depois da escrita (1.00 + 1.45 segundos). */
-    .cafe-menu-page .cafe-heading-line {
+    html:not(.menu-animations-seen) .cafe-menu-page .cafe-heading-line {
         transform-origin: left center;
         animation: aurora-line-grow .90s cubic-bezier(.22, 1, .36, 1) 2.55s both;
     }
 
     /* Título e frase entram de cima para baixo, mantendo o layout intacto. */
-    .cafe-menu-page .cafe-menu-intro h1 {
+    html:not(.menu-animations-seen) .cafe-menu-page .cafe-menu-intro h1 {
         animation: aurora-descend .90s cubic-bezier(.22, 1, .36, 1) 2.72s both;
     }
 
-    .cafe-menu-page .cafe-menu-intro-copy>p {
+    html:not(.menu-animations-seen) .cafe-menu-page .cafe-menu-intro-copy>p {
         animation: aurora-descend .90s cubic-bezier(.22, 1, .36, 1) 2.95s both;
     }
 
     /* Convite lateral: legenda, texto/seta e sublinhado em sequência. */
-    .cafe-menu-page .cafe-other-menu small {
+    html:not(.menu-animations-seen) .cafe-menu-page .cafe-other-menu small {
         animation: aurora-descend .75s cubic-bezier(.22, 1, .36, 1) 2.92s both;
     }
 
-    .cafe-menu-page .cafe-other-menu>span {
+    html:not(.menu-animations-seen) .cafe-menu-page .cafe-other-menu>span {
         position: relative;
         border-bottom: 0;
         animation: aurora-descend .90s cubic-bezier(.22, 1, .36, 1) 3.12s both;
     }
 
-    .cafe-menu-page .cafe-other-menu>span::after {
+    html:not(.menu-animations-seen) .cafe-menu-page .cafe-other-menu>span::after {
         content: "";
         position: absolute;
         left: 0;
@@ -458,15 +458,15 @@
         animation: aurora-line-grow .80s cubic-bezier(.22, 1, .36, 1) 3.77s both;
     }
 
-    .cafe-menu-page .cafe-other-menu>span>span {
+    html:not(.menu-animations-seen) .cafe-menu-page .cafe-other-menu>span>span {
         display: inline-block;
         animation: aurora-arrow-reveal .55s cubic-bezier(.22, 1, .36, 1) 3.45s both;
     }
 
     /* Categorias reveladas sob demanda, após o IntersectionObserver sinalizar.
        Sem JavaScript, todas permanecem visíveis e utilizáveis. */
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category-heading,
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category .coffee-product {
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category-heading,
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category .coffee-product {
         opacity: 0;
         transform: translateY(22px);
         filter: blur(3px);
@@ -476,41 +476,41 @@
             filter .90s ease-out;
     }
 
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-category-heading,
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product {
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-category-heading,
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product {
         opacity: 1;
         transform: translateY(0);
         filter: blur(0);
     }
 
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category .coffee-category-rule {
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category .coffee-category-rule {
         transform: scaleX(0);
         transform-origin: left center;
         transition: transform 1.15s cubic-bezier(.22, 1, .36, 1);
     }
 
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-category-rule {
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-category-rule {
         transform: scaleX(1);
         transition-delay: .36s;
     }
 
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product:nth-child(1) {
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product:nth-child(1) {
         transition-delay: .20s;
     }
 
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product:nth-child(2) {
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product:nth-child(2) {
         transition-delay: .32s;
     }
 
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product:nth-child(3) {
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product:nth-child(3) {
         transition-delay: .44s;
     }
 
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product:nth-child(4) {
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product:nth-child(4) {
         transition-delay: .56s;
     }
 
-    .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product:nth-child(n+5) {
+    html:not(.menu-animations-seen) .cafe-menu-page.coffee-reveal-enabled .coffee-category.is-revealed .coffee-product:nth-child(n+5) {
         transition-delay: .66s;
     }
 }

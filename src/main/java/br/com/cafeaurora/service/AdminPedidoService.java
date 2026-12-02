@@ -3,6 +3,7 @@ package br.com.cafeaurora.service;
 import br.com.cafeaurora.enums.*;
 import br.com.cafeaurora.exception.RecursoNaoEncontradoException;
 import br.com.cafeaurora.model.Pedido;
+import br.com.cafeaurora.pagamento.PagamentoService;
 import br.com.cafeaurora.repository.PedidoRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -24,7 +25,9 @@ public class AdminPedidoService {
     private final PedidoRepository repositorio;
 
     private final HistoricoStatusPedidoService historico;
-    public AdminPedidoService(PedidoRepository repositorio, HistoricoStatusPedidoService historico) {
+    private final PagamentoService pagamentos;
+    public AdminPedidoService(PedidoRepository repositorio, HistoricoStatusPedidoService historico, PagamentoService pagamentos) {
+        this.pagamentos = pagamentos;
         this.historico=historico;
         this.repositorio = repositorio;
     }
@@ -39,7 +42,7 @@ public class AdminPedidoService {
                           TipoAtendimento atendimento, FormaPagamento pagamento,
                           StatusPagamento statusPagamento, StatusPedido status, String situacao,
                           BigDecimal subtotal, BigDecimal taxaEntrega, BigDecimal total,
-                          List<Item> itens, List<StatusPedido> proximosStatus) {}
+                          List<Item> itens, List<StatusPedido> proximosStatus, String restricaoFinanceira) {}
 
     @Transactional(readOnly = true)
     public Page<Resumo> listar(StatusPedido status, int pagina, int tamanho) {
@@ -63,7 +66,7 @@ public class AdminPedidoService {
             p.getEmailCliente(), p.getEnderecoEntrega(), p.getObservacoes(),
             formatar(p.getCriadoEm()), p.getTipoAtendimento(), p.getFormaPagamento(),
             p.getStatusPagamento(), p.getStatus(), rotulo(p.getStatus()),
-            p.getSubtotal(), p.getTaxaEntrega(), p.getTotal(), itens, p.proximosStatus());
+            p.getSubtotal(), p.getTaxaEntrega(), p.getTotal(), itens, p.proximosStatus(), p.getRestricaoFinanceira());
     }
 
     @Transactional
@@ -76,6 +79,7 @@ public class AdminPedidoService {
         String responsavel=autenticacao!=null && autenticacao.isAuthenticated() &&
             !(autenticacao instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)
             ? autenticacao.getName() : "Administração";
+        if (novoStatus == StatusPedido.CANCELADO) pagamentos.cancelar(pedido, responsavel);
         historico.registrar(pedido,anterior,responsavel,OrigemStatusPedido.ADMINISTRADOR);
     }
 

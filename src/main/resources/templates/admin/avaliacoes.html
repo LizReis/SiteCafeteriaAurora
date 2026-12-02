@@ -8,10 +8,10 @@
     <title>Avaliações | Café Aurora</title>
     <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
     <link rel="stylesheet" th:href="@{/css/admin.css}" href="/css/admin.css">
-    <link rel="stylesheet" th:href="@{/css/admin-orders.css}" href="/css/admin-orders.css">
+    <link rel="stylesheet" th:href="@{/css/admin-orders.css(v=20261130)}" href="/css/admin-orders.css">
     <link rel="stylesheet" th:href="@{/css/responsive.css(v=20261113)}" href="/css/responsive.css">
 </head>
-<body class="aurora-admin admin-orders-page">
+<body class="aurora-admin admin-orders-page admin-reviews-page">
     <header class="admin-topbar orders-topbar">
         <a class="orders-brand" th:href="@{/admin}" href="/admin">
             <span class="orders-brand-name">Café Aurora</span>
@@ -41,15 +41,28 @@
             </form>
         </section>
         <section class="orders-table-card"><div class="orders-table-scroll">
-            <table class="orders-table" th:unless="${pagina.empty}"><thead><tr><th>Pedido</th><th>Autor / nota</th><th>Comentário / foto</th><th>Moderação</th><th>Ações</th></tr></thead>
-                <tbody><tr th:each="a : ${pagina.content}">
-                    <td><a th:href="@{/admin/pedidos/{id}(id=${a.pedidoId})}" th:text="${'#' + a.pedidoId}"></a></td>
-                    <td><strong th:text="${a.nomeAutor}"></strong><p th:text="${a.nota + ' / 5'}"></p><small th:text="${a.criadaEm}"></small></td>
-                    <td><p class="review-comment" th:text="${a.comentario}"></p>
-                        <img th:if="${a.temFoto}" th:src="@{/admin/avaliacoes/{id}/foto(id=${a.id})}" width="180" alt="Fotografia enviada para moderação"></td>
-                    <td><span th:text="${a.statusModeracao}"></span><small th:text="${a.moderadaEm}"></small></td>
-                    <td><form th:if="${a.statusModeracao.name() != 'APROVADA'}" method="post" th:action="@{/admin/avaliacoes/{id}/aprovar(id=${a.id})}"><button class="orders-filter-button" type="submit">Aprovar</button></form>
-                        <form th:if="${a.statusModeracao.name() != 'REJEITADA'}" method="post" th:action="@{/admin/avaliacoes/{id}/rejeitar(id=${a.id})}"><button class="orders-filter-button" type="submit">Rejeitar</button></form></td>
+            <table class="orders-table reviews-table" th:unless="${pagina.empty}" role="table" aria-label="Avaliações de clientes">
+                <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Avaliação</th><th scope="col" role="columnheader">Comentário e foto</th><th scope="col" role="columnheader">Moderação</th><th scope="col" role="columnheader">Ações</th></tr></thead>
+                <tbody role="rowgroup"><tr th:each="a : ${pagina.content}" role="row">
+                    <td class="review-cell-meta" role="cell">
+                        <strong th:text="${a.nomeAutor}"></strong>
+                        <span class="review-rating" th:text="${'★ ' + a.nota + ' / 5'}"></span>
+                        <small><time th:datetime="${a.criadaEm}" th:text="${#temporals.format(a.criadaEm, 'dd/MM/yyyy HH:mm', 'America/Sao_Paulo')}"></time></small>
+                        <a th:href="@{/admin/pedidos/{id}(id=${a.pedidoId})}" th:text="${'Pedido #' + a.pedidoId}"></a>
+                    </td>
+                    <td class="review-cell-content" role="cell">
+                        <p class="review-comment" th:text="${a.comentario}"></p>
+                        <img th:if="${a.temFoto}" th:src="@{/admin/avaliacoes/{id}/foto(id=${a.id})}" width="180" loading="lazy" alt="Fotografia enviada para moderação">
+                    </td>
+                    <td class="review-cell-moderation" role="cell">
+                        <span class="admin-tag" th:attr="data-moderation=${a.statusModeracao}"
+                              th:text="${#strings.capitalize(#strings.toLowerCase(a.statusModeracao.name()))}"></span>
+                        <small th:if="${a.moderadaEm != null}"><time th:datetime="${a.moderadaEm}" th:text="${#temporals.format(a.moderadaEm, 'dd/MM/yyyy HH:mm', 'America/Sao_Paulo')}"></time></small>
+                    </td>
+                    <td role="cell"><div class="review-actions">
+                        <form th:if="${a.statusModeracao.name() != 'APROVADA'}" method="post" th:action="@{/admin/avaliacoes/{id}/aprovar(id=${a.id})}"><button class="orders-filter-button" type="submit">Aprovar</button></form>
+                        <form th:if="${a.statusModeracao.name() != 'REJEITADA'}" method="post" th:action="@{/admin/avaliacoes/{id}/rejeitar(id=${a.id})}"><button class="orders-filter-button review-reject" type="submit">Rejeitar</button></form>
+                    </div></td>
                 </tr></tbody></table>
             <p class="orders-empty" th:if="${pagina.empty}">Nenhuma avaliação encontrada.</p>
         </div><nav class="orders-pagination" th:if="${pagina.totalPages > 1}" aria-label="Paginação">

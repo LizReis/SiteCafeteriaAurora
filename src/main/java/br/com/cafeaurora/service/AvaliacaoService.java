@@ -38,7 +38,7 @@ public class AvaliacaoService {
         var foto=imagens.validar(arquivo);
         try {
             transacao.executeWithoutResult(tx->{
-                var pedido=pedidos.buscarParaAvaliacao(req.referencia()).orElseThrow(this::inexistente);
+                var pedido=pedidos.buscarPorReferenciaComLock(req.referencia()).orElseThrow(this::inexistente);
                 validarElegibilidade(pedido.getStatus(),avaliacoes.existsByPedidoId(pedido.getId()));
                 var avaliacao=avaliacoes.saveAndFlush(new Avaliacao(pedido,req.nomeAutor(),req.nota(),req.comentario()));
                 if(foto!=null)fotos.saveAndFlush(new AvaliacaoFoto(avaliacao,foto.tipoMime(),foto.conteudo()));

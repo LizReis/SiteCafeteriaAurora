@@ -46,10 +46,11 @@
         </article></div>
       </section>
       <p class="menu-empty" th:if="${#lists.isEmpty(secoes)}">Cardápio em atualização.</p>
+    <div th:replace="~{fragments/layout :: menuBack(@{/cardapio}, 'Voltar aos cardápios')}"></div>
   </div>
 </main>
-<script src="/js/cardapio-cafe.js" th:src="@{/js/cardapio-cafe.js(v='20261019-animacoes-3')}" defer></script>
-  <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
-  <script src="/js/footer.js" th:src="@{/js/footer.js(v=20261031)}" defer></script>
+<script src="/js/cardapio-cafe.js" th:src="@{/js/cardapio-cafe.js(v='20261201-menu4')}" defer></script>
+  <!--<footer th:replace="~{fragments/layout :: siteFooter}"></footer>-->
+  <script src="/js/footer.js" th:src="@{/js/footer.js(v=20261201-intro3)}" defer></script>
 </body>
 </html>

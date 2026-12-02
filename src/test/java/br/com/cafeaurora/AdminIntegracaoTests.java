@@ -50,7 +50,7 @@ class AdminIntegracaoTests {
     final String basic = "Basic " + Base64.getEncoder().encodeToString("admin:senha-exclusiva-para-testes".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
     @BeforeEach void preparar() throws Exception {
-        jdbc.update("delete from historico_status_pedido");pedidos.deleteAll(); cotacoes.deleteAll(); produtos.deleteAll(); categorias.deleteAll();
+        jdbc.update("delete from evento_financeiro");jdbc.update("delete from historico_status_pedido");pedidos.deleteAll(); cotacoes.deleteAll(); produtos.deleteAll(); categorias.deleteAll();
         categoria=categorias.save(new Categoria("Categoria teste", "Descrição", true, TipoCardapio.CAFE, 0));
         produto=produtos.save(new Produto("Produto teste", "Descrição", new BigDecimal("10.00"), null, categoria, true, true));
         mvc=MockMvcBuilders.webAppContextSetup(context).addFilters(springSecurityFilterChain).build();
@@ -268,8 +268,10 @@ class AdminIntegracaoTests {
     @ParameterizedTest @MethodSource("transicoes")
     void matrizStatusPersistidaEPublica(TipoAtendimento tipo,StatusPedido atual,StatusPedido proximo) throws Exception {
         var p=pedido(tipo);
-        jdbc.update("update pedidos set status=? where id=?",atual.name(),p.id());
         login();
+        mvc.perform(form("/admin/pedidos/"+p.id()+"/pagamento"))
+            .andExpect(flash().attributeExists("sucesso"));
+        jdbc.update("update pedidos set status=? where id=?",atual.name(),p.id());
         boolean permitido=switch(atual) {
             case RECEBIDO -> proximo==StatusPedido.EM_PREPARO||proximo==StatusPedido.CANCELADO;
             case EM_PREPARO -> proximo==StatusPedido.PRONTO||proximo==StatusPedido.CANCELADO;
@@ -282,7 +284,7 @@ class AdminIntegracaoTests {
         assertEquals(permitido?proximo:atual,pedidos.findById(p.id()).orElseThrow().getStatus());
         assertEquals(permitido?2:1,jdbc.queryForObject("select count(*) from historico_status_pedido where pedido_id=?",Integer.class,p.id()));
         mvc.perform(get("/api/pedidos/consulta/"+p.referencia())).andExpect(jsonPath("$.status").value((permitido?proximo:atual).name()))
-            .andExpect(jsonPath("$.statusPagamento").value("PENDENTE"))
+            .andExpect(jsonPath("$.statusPagamento").value("CONFIRMADO"))
             .andExpect(jsonPath("$.historico").doesNotExist()).andExpect(jsonPath("$.responsavel").doesNotExist());
     }
     @Test void detalhesLegadosHistoricoEProtecaoStatus() throws Exception {

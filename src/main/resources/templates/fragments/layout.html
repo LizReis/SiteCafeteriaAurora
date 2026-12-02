@@ -8,18 +8,135 @@
     <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
     <meta name="theme-color" content="#000000">
     <title th:text="${pageTitle}">Café Aurora</title>
+    <link rel="preload" as="image" th:href="@{/img/logo-agrupada.svg}">
+    <style>
+        html.site-intro-active { background: #000; }
+        html.site-intro-active:not(.site-intro-revealing) body > :not(.site-intro) { visibility: hidden; }
+    </style>
+    <script th:attr="data-page=${pageStylesheet}">
+        (() => {
+            const page = document.currentScript.dataset.page;
+            if (!page) return;
+            // Cada cardápio tem sua própria primeira visita, inclusive entre aliases.
+            if (['cardapio-cafe.css', 'cardapio-drinks.css', 'cardapio-comidas.css'].includes(page)) {
+                try {
+                    const animationKey = 'aurora.menu-animation:' + page;
+                    if (sessionStorage.getItem(animationKey)) {
+                        document.documentElement.classList.add('menu-animations-seen');
+                    } else {
+                        sessionStorage.setItem(animationKey, '1');
+                    }
+                } catch { /* Sem armazenamento, mantém as animações originais. */ }
+            }
+            const key = 'aurora.intro:v3:' + page;
+            try {
+                if (sessionStorage.getItem(key)) return;
+            } catch { /* Ainda permite a abertura sem armazenamento. */ }
+
+            const root = document.documentElement;
+            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const minimum = reduced ? 350 : 1800;
+            const pending = [];
+            let release;
+            let closing = false;
+            let finished = false;
+            const ready = new Promise(resolve => { release = resolve; });
+            window.AuroraIntro = {
+                ready,
+                waitFor: promise => {
+                    if (!closing) pending.push(Promise.resolve(promise).catch(() => {}));
+                }
+            };
+            root.classList.add('site-intro-active');
+
+            const finish = () => {
+                if (finished) return;
+                finished = true;
+                clearTimeout(limit);
+                try { sessionStorage.setItem(key, '1'); } catch {}
+                root.classList.remove('site-intro-active', 'site-intro-revealing');
+                release();
+            };
+            const reveal = () => {
+                if (closing) return;
+                closing = true;
+                clearTimeout(limit);
+                const overlay = document.getElementById('site-intro');
+                if (reduced || !overlay) { finish(); return; }
+                // Mostra a página por trás do overlay, ainda com os keyframes pausados.
+                overlay.addEventListener('transitionend', event => {
+                    if (event.target === overlay && event.propertyName === 'opacity') finish();
+                });
+                root.classList.add('site-intro-revealing');
+                setTimeout(finish, 450);
+            };
+            // Fallback de conectividade, não é o gatilho normal de saída.
+            const limit = setTimeout(reveal, 12000);
+            const loaded = new Promise(resolve => {
+                if (document.readyState === 'complete') resolve();
+                else window.addEventListener('load', resolve, { once: true });
+            });
+            const decode = img => img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+            const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+            const inViewport = element => {
+                const rect = element.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0 && rect.bottom >= 0 && rect.top < innerHeight;
+            };
+
+            document.addEventListener('DOMContentLoaded', async () => {
+                const logo = document.querySelector('.site-intro-logo');
+                if (logo) await decode(logo);
+                await frame(); await frame();
+                const visibleAt = performance.now();
+                // Recursos de dados registrados pelos scripts da página (pedido, sacola, cotação).
+                await Promise.allSettled(pending);
+                if (closing) return;
+
+                // Inclui imagens inseridas pela consulta inicial. Não força imagens fora da tela.
+                const images = [...document.images].filter(inViewport);
+                images.forEach(img => { if (img.loading === 'lazy') img.loading = 'eager'; });
+                // O vídeo da Home fica no primeiro frame até o fim da abertura.
+                const videos = [...document.querySelectorAll('video[data-intro-video]')].filter(inViewport);
+                const videoReady = video => new Promise(resolve => {
+                    if (video.readyState >= 2 || video.error) { resolve(); return; }
+                    video.addEventListener('loadeddata', resolve, { once: true });
+                    video.addEventListener('error', resolve, { once: true });
+                    video.querySelector('source')?.addEventListener('error', resolve, { once: true });
+                });
+                // Força o cálculo do layout antes de consultar a prontidão das fontes.
+                root.getBoundingClientRect();
+                await Promise.allSettled([
+                    loaded,
+                    document.fonts ? document.fonts.ready : Promise.resolve(),
+                    ...images.map(decode),
+                    ...videos.map(videoReady)
+                ]);
+                if (closing) return;
+                await frame(); await frame();
+                setTimeout(reveal, Math.max(0, minimum - (performance.now() - visibleAt)));
+            }, { once: true });
+        })();
+    </script>
+    <link rel="stylesheet" th:href="@{/css/site-navigation.css(v=3)}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="/css/style.css" th:href="@{/css/style.css}">
-    <script src="/js/cart-store.js" th:src="@{/js/cart-store.js(v=20261031)}" defer></script>
+    <script src="/js/cart-store.js" th:src="@{/js/cart-store.js(v=20261201-intro3)}" defer></script>
     <link th:if="${pageStylesheet != null}" rel="stylesheet"
-          th:href="@{/css/{file}(file=${pageStylesheet},v='20261019-animacoes-3')}">
+          th:href="@{/css/{file}(file=${pageStylesheet},v=${pageStylesheet == 'pedido-confirmado.css' ? '20261130-entrega-2' : '20261201-menu5'})}">
     <script src="/js/mobile-menu.js" th:src="@{/js/mobile-menu.js(v=20261113)}" defer></script>
     <!-- Regras responsivas após o CSS local, sem sobrescrever o layout desktop. -->
     <link rel="stylesheet" href="/css/responsive.css" th:href="@{/css/responsive.css(v=20261113)}">
 </head>
 <body>
-<header th:fragment="siteHeader" class="site-header">
+<th:block th:fragment="siteHeader">
+    <div id="site-intro" class="site-intro" aria-hidden="true">
+        <div class="site-intro-content">
+            <img class="site-intro-logo" src="/img/logo-agrupada.svg" th:src="@{/img/logo-agrupada.svg}" alt="" width="393" height="240">
+            <span class="site-intro-progress"></span>
+        </div>
+    </div>
+    <header class="site-header">
         <div class="logo">
             <a class="header-brand-link" href="/" th:href="@{/}">Café Aurora</a>
         </div>
@@ -41,7 +158,7 @@
                     <path
                         d="M2.97 1.35A1 1 0 0 1 3.73 1h8.54a1 1 0 0 1 .76.35l2.609 3.044A1.5 1.5 0 0 1 16 5.37v.255a2.375 2.375 0 0 1-4.25 1.458A2.37 2.37 0 0 1 9.875 8 2.37 2.37 0 0 1 8 7.083 2.37 2.37 0 0 1 6.125 8a2.37 2.37 0 0 1-1.875-.917A2.375 2.375 0 0 1 0 5.625V5.37a1.5 1.5 0 0 1 .361-.976zm1.78 4.275a1.375 1.375 0 0 0 2.75 0 .5.5 0 0 1 1 0 1.375 1.375 0 0 0 2.75 0 .5.5 0 0 1 1 0 1.375 1.375 0 1 0 2.75 0V5.37a.5.5 0 0 0-.12-.325L12.27 2H3.73L1.12 5.045A.5.5 0 0 0 1 5.37v.255a1.375 1.375 0 0 0 2.75 0 .5.5 0 0 1 1 0M1.5 8.5A.5.5 0 0 1 2 9v6h1v-5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v5h6V9a.5.5 0 0 1 1 0v6h.5a.5.5 0 0 1 0 1H.5a.5.5 0 0 1 0-1H1V9a.5.5 0 0 1 .5-.5M4 15h3v-5H4zm5-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1zm3 0h-2v3h2z" />
                 </svg>
-                <span>Store</span>
+                <span>Cardápios</span>
             </a>
 
             <!-- Botão Sacolinha com Contador -->
@@ -64,6 +181,15 @@
             </span>
         </button>
     </header>
+</th:block>
+<div th:fragment="menuBack(destination, label)" class="menu-back">
+    <a th:href="${destination}" class="menu-back-link">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M20 12H4m6-6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span th:text="${label}">Voltar aos cardápios</span>
+    </a>
+</div>
 <footer id="contato" th:fragment="siteFooter" class="site-footer">
         <div class="footer-content">
 

@@ -9,7 +9,7 @@
 
     <main class="hero-container">
         <div class="video-container">
-            <video autoplay muted id="meuVideo">
+            <video muted playsinline preload="auto" data-intro-video id="meuVideo">
                 <source src="/videos/video-principal.mp4" type="video/mp4">
                 Seu navegador não suporta vídeos em HTML5.
             </video>
@@ -186,9 +186,17 @@
 
     <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
 
-    <script src="/js/scripts.js"></script>
-    <script src="/js/about-beans.js" th:src="@{/js/about-beans.js(v=20261101)}" defer></script>
-    <script src="/js/footer.js" th:src="@{/js/footer.js(v=20261031)}" defer></script>
+    <script>
+        (() => {
+            const video = document.getElementById('meuVideo');
+            const play = () => video?.play().catch(() => {});
+            if (window.AuroraIntro) window.AuroraIntro.ready.then(play);
+            else play();
+        })();
+    </script>
+    <script src="/js/scripts.js" th:src="@{/js/scripts.js(v=20261201-intro3)}"></script>
+    <script src="/js/about-beans.js" th:src="@{/js/about-beans.js(v=20261201-intro3)}" defer></script>
+    <script src="/js/footer.js" th:src="@{/js/footer.js(v=20261201-intro3)}" defer></script>
 </body>
 
 </html>

@@ -43,6 +43,8 @@ async function stop(){if(server&&server.exitCode===null)await new Promise(r=>{se
  await adminLogin();
  async function concluir(order){
   await admin.goto(base+'/admin/pedidos/'+order.id);
+  await admin.locator('form[action$="/pagamento"] button').click();
+  await admin.locator('.admin-alert.success').waitFor();
   for(const status of ['EM_PREPARO','PRONTO','CONCLUIDO']){
    await admin.locator('select[name="status"]').selectOption(status);
    await admin.locator('form[action$="/status"] button').click();await admin.waitForLoadState('domcontentloaded');

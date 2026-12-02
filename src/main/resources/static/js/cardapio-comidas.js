@@ -5,11 +5,12 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const categories = Array.from(page.querySelectorAll('.food-category'));
   let observer;
+  let animationStart = 0;
   const timers = new Set();
   const visibleCategories = new Set();
   const scheduled = new Set();
   let previousRevealAt = 0;
-  const VERSION = '20261029-food-1';
+  const VERSION = '20261201-menu4';
 
   function schedule(fn, delay) {
     const id = window.setTimeout(() => { timers.delete(id); fn(); }, delay);
@@ -31,7 +32,7 @@
 
       scheduled.add(category);
       const wait = index === 0
-        ? Math.max(0, 3250 - performance.now())
+        ? Math.max(0, 3250 - (performance.now() - animationStart))
         : Math.max(0, 1750 - (performance.now() - previousRevealAt));
       schedule(() => reveal(category), wait);
     });
@@ -46,6 +47,11 @@
   }
 
   function init() {
+    if (document.documentElement.classList.contains('menu-animations-seen')) {
+      showAll();
+      return;
+    }
+    animationStart = performance.now();
     if (reducedMotion.matches || !('IntersectionObserver' in window)) {
       showAll();
       return;
@@ -61,8 +67,27 @@
     categories.forEach(category => observer.observe(category));
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
-  else init();
+  function start() {
+    if (document.documentElement.classList.contains('menu-animations-seen')) {
+      showAll();
+      return;
+    }
+    if (window.AuroraIntro) {
+      if (!reducedMotion.matches && 'IntersectionObserver' in window && categories.length)
+        page.classList.add('food-reveal-enabled');
+      window.AuroraIntro.ready.then(init);
+    } else init();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+
+  // O histórico do navegador pode restaurar a página ainda animando.
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      document.documentElement.classList.add('menu-animations-seen');
+      showAll();
+    }
+  });
 
   reducedMotion.addEventListener?.('change', event => {
     if (event.matches) showAll();

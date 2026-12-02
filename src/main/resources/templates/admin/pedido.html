@@ -10,7 +10,7 @@
     <link rel="stylesheet" th:href="@{/css/admin.css}" href="/css/admin.css">
     <!-- Reutiliza exatamente os estilos do cabeçalho de Pedidos em andamento. -->
     <link rel="stylesheet" th:href="@{/css/admin-orders.css}" href="/css/admin-orders.css">
-    <link rel="stylesheet" th:href="@{/css/admin-order-detail.css}" href="/css/admin-order-detail.css">
+    <link rel="stylesheet" th:href="@{/css/admin-order-detail.css(v=20261130)}" href="/css/admin-order-detail.css">
     <link rel="stylesheet" th:href="@{/css/responsive.css(v=20261113)}" href="/css/responsive.css">
 </head>
 <body class="aurora-admin admin-orders-page admin-order-detail-page">
@@ -48,40 +48,23 @@
         <p role="alert" class="admin-alert error" th:if="${erroNegocio}" th:text="${erroNegocio}"></p>
 
         <div class="order-detail-grid">
-            <section class="order-detail-card order-detail-information" aria-labelledby="order-information-title">
+            <section class="order-detail-card" aria-labelledby="order-information-title">
                 <div class="order-detail-section-heading">
                     <h2 id="order-information-title">Informações do pedido</h2>
                     <p>Aqui tem todas as informações do pedido</p>
                 </div>
 
                 <dl class="order-detail-fields">
-                    <dt>Cliente</dt>
-                    <dd th:text="${pedido.cliente}">Nome do cliente</dd>
-
-                    <dt>Telefone</dt>
-                    <dd th:text="${pedido.telefone == null ? 'Não informado' : pedido.telefone}">Telefone do cliente</dd>
-
-                    <dt>E-mail</dt>
-                    <dd th:text="${pedido.email == null ? 'Não informado' : pedido.email}">E-mail do cliente</dd>
-
-                    <dt>Atendimento</dt>
-                    <dd th:text="${pedido.atendimento}">ENTREGA</dd>
-
-                    <dt>Endereço</dt>
-                    <dd th:text="${pedido.endereco == null ? 'Retirada no local' : pedido.endereco}">Endereço de entrega</dd>
-
-                    <dt>Pagamento</dt>
-                    <dd th:text="${pedido.pagamento}">DINHEIRO</dd>
-
-                    <dt>Situação do pagamento</dt>
-                    <dd th:text="${pedido.statusPagamento}">PENDENTE</dd>
-
-                    <dt>Observações</dt>
-                    <dd th:text="${pedido.observacoes == null ? 'Nenhuma' : pedido.observacoes}">Nenhuma</dd>
+                    <div><dt>Cliente</dt><dd th:text="${pedido.cliente}">Nome do cliente</dd></div>
+                    <div><dt>Telefone</dt><dd th:text="${pedido.telefone == null ? 'Não informado' : pedido.telefone}">Telefone do cliente</dd></div>
+                    <div><dt>E-mail</dt><dd th:text="${pedido.email == null ? 'Não informado' : pedido.email}">E-mail do cliente</dd></div>
+                    <div><dt>Atendimento</dt><dd th:text="${pedido.atendimento}">ENTREGA</dd></div>
+                    <div><dt>Endereço</dt><dd th:text="${pedido.endereco == null ? 'Retirada no local' : pedido.endereco}">Endereço de entrega</dd></div>
+                    <div><dt>Observações</dt><dd th:text="${pedido.observacoes == null ? 'Nenhuma' : pedido.observacoes}">Nenhuma</dd></div>
                 </dl>
             </section>
 
-            <section class="order-detail-card order-detail-service" aria-labelledby="order-service-title">
+            <section class="order-detail-card" aria-labelledby="order-service-title">
                 <div class="order-detail-section-heading">
                     <h2 id="order-service-title">Atendimento</h2>
                     <p>Mude o status do pedido para que o cliente acompanhe</p>
@@ -93,6 +76,7 @@
                 </div>
 
                 <!-- Preserva o POST, o CSRF do Thymeleaf e as transições permitidas pelo serviço. -->
+                <p th:if="${pedido.restricaoFinanceira != null}" th:text="${pedido.restricaoFinanceira}"></p>
                 <form class="order-detail-status-form" method="post"
                       th:if="${!#lists.isEmpty(pedido.proximosStatus)}"
                       th:action="@{/admin/pedidos/{id}/status(id=${pedido.id})}">
@@ -101,55 +85,124 @@
                         <option value="">Selecione uma ação</option>
                         <option th:each="s : ${pedido.proximosStatus}"
                                 th:value="${s}"
-                                th:text="${s.name() == 'EM_PREPARO' ? 'Iniciar preparo' : (s.name() == 'PRONTO' ? 'Marcar como pronto' : (s.name() == 'EM_ENTREGA' ? 'Enviar para entrega' : (s.name() == 'CONCLUIDO' ? (pedido.atendimento.name() == 'ENTREGA' ? 'Confirmar entrega' : 'Confirmar retirada') : 'Cancelar pedido')))}">Em preparo</option>
+                                th:text="${s.name() == 'EM_PREPARO' ? 'Iniciar preparo' : (s.name() == 'PRONTO' ? 'Marcar como pronto' : (s.name() == 'EM_ENTREGA' ? 'Enviar para entrega' : (s.name() == 'CONCLUIDO' ? (pedido.atendimento.name() == 'ENTREGA' ? 'Concluir entrega manualmente' : 'Confirmar retirada') : 'Cancelar pedido')))}">Em preparo</option>
                     </select>
                     <button class="order-detail-update-button" type="submit">Atualizar status</button>
                 </form>
 
-                <p class="order-detail-finished" th:if="${#lists.isEmpty(pedido.proximosStatus)}">
+                <p class="order-detail-note" th:if="${pedido.status.name() == 'EM_ENTREGA' and pedido.restricaoFinanceira == null}">
+                    O cliente pode confirmar o recebimento no acompanhamento. Use a conclusão manual se precisar registrar a entrega pelo painel.
+                </p>
+                <p class="order-detail-finished" th:if="${#lists.isEmpty(pedido.proximosStatus) and pedido.restricaoFinanceira == null}">
                     Este pedido foi finalizado e não permite novas alterações de status.
                 </p>
 
-                <section class="order-detail-items" aria-labelledby="order-items-title">
-                    <div class="order-detail-section-heading">
-                        <h2 id="order-items-title">Itens do pedido</h2>
-                        <p>Resumo dos itens do pedido</p>
-                    </div>
+            </section>
+            <section class="order-detail-card" aria-labelledby="order-finance-title">
+                <div class="order-detail-section-heading"><h2 id="order-finance-title">Pagamento</h2></div>
+                <dl class="order-detail-metrics">
+                    <div><dt>Forma de pagamento</dt><dd th:switch="${pedido.pagamento.name()}">
+                        <span th:case="'PIX'">Pix</span><span th:case="'DINHEIRO'">Dinheiro</span>
+                        <span th:case="'CARTAO_CREDITO'">Cartão de crédito</span><span th:case="'CARTAO_DEBITO'">Cartão de débito</span>
+                    </dd></div>
+                    <div><dt>Situação</dt><dd class="order-detail-status-pill" th:text="${#strings.capitalize(#strings.toLowerCase(pedido.statusPagamento.name()))}"></dd></div>
+                    <div><dt>Valor do pedido</dt><dd th:text="${'R$ ' + #numbers.formatDecimal(pedido.total, 1, 'POINT', 2, 'COMMA')}"></dd></div>
+                    <div th:if="${financeiro.trocoPara != null}"><dt>Troco para</dt><dd th:text="${'R$ ' + #numbers.formatDecimal(financeiro.trocoPara, 1, 'POINT', 2, 'COMMA')}"></dd></div>
+                    <div th:if="${financeiro.troco != null}"><dt>Troco a devolver</dt><dd th:text="${'R$ ' + #numbers.formatDecimal(financeiro.troco, 1, 'POINT', 2, 'COMMA')}"></dd></div>
+                </dl>
+                <p class="order-detail-note" th:if="${financeiro.legado}">Pedido legado. O histórico financeiro anterior a esta etapa está indisponível.</p>
+                <p class="admin-alert error" th:if="${financeiro.devolucaoPendente}" role="status">Devolução pendente. O pagamento continua confirmado.</p>
+                <form method="post" th:if="${financeiro.confirmarPresencial}"
+                      th:action="@{/admin/pedidos/{id}/pagamento(id=${pedido.id})}">
+                    <button class="order-detail-update-button" type="submit">Confirmar recebimento presencial</button>
+                </form>
 
-                    <div class="order-detail-item-list">
-                        <article class="order-detail-item" th:each="item : ${pedido.itens}">
-                            <div class="order-detail-item-description">
-                                <h3 th:text="${item.nome}">Cappuccino</h3>
-                                <p th:text="${item.quantidade + ' × R$ ' + #numbers.formatDecimal(item.precoUnitario, 1, 'POINT', 2, 'COMMA')}">2 × R$ 14,00</p>
+                <section class="order-detail-block" th:if="${!financeiro.cobrancas.isEmpty()}" aria-labelledby="pix-charges-title">
+                    <h3 id="pix-charges-title">Cobranças Pix demonstrativas</h3>
+                    <ul class="order-detail-charges">
+                        <li th:each="c : ${financeiro.cobrancas}">
+                            <div class="order-detail-charge-heading">
+                                <strong th:text="${'Tentativa ' + c.tentativa}"></strong>
+                                <span class="order-detail-status-pill" th:text="${#strings.capitalize(#strings.toLowerCase(c.status.name()))}"></span>
                             </div>
-                            <strong th:text="${'R$ ' + #numbers.formatDecimal(item.subtotal, 1, 'POINT', 2, 'COMMA')}">R$ 28,00</strong>
-                        </article>
-                    </div>
+                            <dl class="order-detail-metrics">
+                                <div><dt>Valor</dt><dd th:text="${'R$ ' + #numbers.formatDecimal(c.valor, 1, 'POINT', 2, 'COMMA')}"></dd></div>
+                                <div><dt>Expiração (UTC)</dt><dd><time th:datetime="${c.expiraEm}" th:text="${#temporals.format(c.expiraEm, 'dd/MM/yyyy HH:mm', 'UTC')}"></time></dd></div>
+                                <div th:if="${c.confirmadoEm != null}"><dt>Confirmação (UTC)</dt><dd><time th:datetime="${c.confirmadoEm}" th:text="${#temporals.format(c.confirmadoEm, 'dd/MM/yyyy HH:mm', 'UTC')}"></time></dd></div>
+                            </dl>
+                        </li>
+                    </ul>
+                </section>
 
-                    <dl class="order-detail-totals">
-                        <dt>Subtotal:</dt>
-                        <dd th:text="${pedido.subtotal == null ? 'Não registrado' : 'R$ ' + #numbers.formatDecimal(pedido.subtotal, 1, 'POINT', 2, 'COMMA')}">R$ 28,00</dd>
-
-                        <dt>Taxa de entrega:</dt>
-                        <dd th:text="${pedido.taxaEntrega == null ? 'Não registrada' : 'R$ ' + #numbers.formatDecimal(pedido.taxaEntrega, 1, 'POINT', 2, 'COMMA')}">R$ 7,00</dd>
-
-                        <dt>Total:</dt>
-                        <dd th:text="${'R$ ' + #numbers.formatDecimal(pedido.total, 1, 'POINT', 2, 'COMMA')}">R$ 35,00</dd>
-                    </dl>
+                <section class="order-detail-block" aria-labelledby="financial-history-title">
+                    <h3 id="financial-history-title">Histórico financeiro</h3>
+                    <p class="order-detail-note" th:if="${financeiro.eventos.isEmpty()}">Nenhum evento financeiro registrado.</p>
+                    <ol id="financial-history" class="order-detail-timeline">
+                        <li th:each="e : ${financeiro.eventos}" th:attr="data-event=${e.tipo}">
+                            <div>
+                                <strong th:switch="${e.tipo.name()}">
+                                    <span th:case="'CRIACAO_PIX'">Cobrança Pix criada</span>
+                                    <span th:case="'CONFIRMACAO_PIX'">Pix confirmado</span>
+                                    <span th:case="'EXPIRACAO_PIX'">Cobrança Pix expirada</span>
+                                    <span th:case="'CANCELAMENTO_PIX'">Cobrança Pix cancelada</span>
+                                    <span th:case="'FALHA_PIX'">Falha na cobrança Pix</span>
+                                    <span th:case="'RECEBIMENTO_PRESENCIAL'">Recebimento presencial</span>
+                                    <span th:case="'CANCELAMENTO_PAGAMENTO'">Pagamento pendente cancelado</span>
+                                    <span th:case="'DEVOLUCAO_PENDENTE'">Devolução pendente</span>
+                                </strong>
+                                <span th:text="${e.estadoAnterior != null and e.estadoAnterior != e.estadoNovo ? e.estadoAnterior + ' → ' + e.estadoNovo : e.estadoNovo}"></span>
+                            </div>
+                            <div class="order-detail-event-meta">
+                                <time th:datetime="${e.ocorridoEm}" th:text="${#temporals.format(e.ocorridoEm, 'dd/MM/yyyy HH:mm:ss', 'UTC') + ' UTC'}"></time>
+                                <span th:text="${e.responsavel != null ? e.responsavel + ' · ' + e.origem : e.origem}"></span>
+                            </div>
+                        </li>
+                    </ol>
                 </section>
             </section>
+
+            <section class="order-detail-card" aria-labelledby="order-items-title">
+                <div class="order-detail-section-heading">
+                    <h2 id="order-items-title">Itens do pedido</h2>
+                    <p>Resumo dos itens do pedido</p>
+                </div>
+
+                <div class="order-detail-item-list">
+                    <article class="order-detail-item" th:each="item : ${pedido.itens}">
+                        <div class="order-detail-item-description">
+                            <h3 th:text="${item.nome}">Cappuccino</h3>
+                            <p th:text="${item.quantidade + ' × R$ ' + #numbers.formatDecimal(item.precoUnitario, 1, 'POINT', 2, 'COMMA')}">2 × R$ 14,00</p>
+                        </div>
+                        <strong th:text="${'R$ ' + #numbers.formatDecimal(item.subtotal, 1, 'POINT', 2, 'COMMA')}">R$ 28,00</strong>
+                    </article>
+                </div>
+
+                <dl class="order-detail-totals">
+                    <dt>Subtotal:</dt>
+                    <dd th:text="${pedido.subtotal == null ? 'Não registrado' : 'R$ ' + #numbers.formatDecimal(pedido.subtotal, 1, 'POINT', 2, 'COMMA')}">R$ 28,00</dd>
+
+                    <dt>Taxa de entrega:</dt>
+                    <dd th:text="${pedido.taxaEntrega == null ? 'Não registrada' : 'R$ ' + #numbers.formatDecimal(pedido.taxaEntrega, 1, 'POINT', 2, 'COMMA')}">R$ 7,00</dd>
+
+                    <dt>Total:</dt>
+                    <dd th:text="${'R$ ' + #numbers.formatDecimal(pedido.total, 1, 'POINT', 2, 'COMMA')}">R$ 35,00</dd>
+                </dl>
+            </section>
+            <section class="order-detail-card" aria-labelledby="history-title">
+                <div class="order-detail-section-heading"><h2 id="history-title">Histórico do pedido</h2></div>
+                <p class="order-detail-note" th:if="${#lists.isEmpty(historico)}">Histórico anterior à implantação indisponível.</p>
+                <ol class="order-status-history order-detail-timeline">
+                    <li th:each="evento : ${historico}">
+                        <div><strong th:text="${evento.anterior == null ? evento.novo : evento.anterior + ' → ' + evento.novo}"></strong>
+                            <span th:text="${evento.responsavel}"></span>
+                        </div>
+                        <div class="order-detail-event-meta"><time th:text="${evento.horario}"></time>
+                            <span th:text="${evento.responsavel == 'Cliente' and evento.origem.name() == 'SISTEMA' ? 'Confirmação pelo acompanhamento' : #strings.capitalize(#strings.toLowerCase(evento.origem.name()))}"></span>
+                        </div>
+                    </li>
+                </ol>
+            </section>
         </div>
-        <section class="order-detail-card" aria-labelledby="history-title">
-            <h2 id="history-title">Histórico do pedido</h2>
-            <p th:if="${#lists.isEmpty(historico)}">Histórico anterior à implantação indisponível.</p>
-            <ol class="order-status-history">
-                <li th:each="evento : ${historico}">
-                    <time th:text="${evento.horario}"></time>
-                    <strong th:text="${evento.anterior == null ? evento.novo : evento.anterior + ' → ' + evento.novo}"></strong>
-                    <span th:text="${evento.responsavel + ' · ' + evento.origem}"></span>
-                </li>
-            </ol>
-        </section>
     </main>
 
     <!-- Mesmo rodapé da área administrativa. -->

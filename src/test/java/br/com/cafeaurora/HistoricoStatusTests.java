@@ -22,6 +22,7 @@ import static org.mockito.Mockito.*;
 class HistoricoStatusTests {
     @Autowired PedidoService checkout;
     @Autowired AdminPedidoService admin;
+    @Autowired br.com.cafeaurora.pagamento.PagamentoService pagamentos;
     @Autowired PedidoRepository pedidos;
     @Autowired ProdutoRepository produtos;
     @Autowired CategoriaRepository categorias;
@@ -49,6 +50,7 @@ class HistoricoStatusTests {
         assertNull(inicial.getFirst().getStatusAnterior());assertEquals(OrigemStatusPedido.SISTEMA,inicial.getFirst().getOrigem());
         assertEquals(p.criadoEm(),inicial.getFirst().getAlteradoEm());assertTrue(inicial.getFirst().getAlteradoEm().isAfter(antes));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("operador",null,List.of()));
+        pagamentos.confirmarPresencial(p.id(),"operador");
         for(var s:List.of(StatusPedido.EM_PREPARO,StatusPedido.PRONTO,StatusPedido.EM_ENTREGA,StatusPedido.CONCLUIDO))admin.atualizarStatus(p.id(),s);
         var lista=eventos.findByPedidoIdOrderByAlteradoEmAscIdAsc(p.id());assertEquals(5,lista.size());
         for(int i=1;i<lista.size();i++){

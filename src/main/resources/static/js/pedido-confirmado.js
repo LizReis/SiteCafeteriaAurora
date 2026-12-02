@@ -51,7 +51,6 @@
     byId('confirmed-address-heading').textContent=pickup?'Retirada no local':'Endereço de entrega';
     byId('confirmed-address').textContent=pickup?'Retirada no local — aguarde o pedido ficar pronto.':order.enderecoEntrega;
     byId('order-reference').textContent='Pedido #'+order.id+' registrado · '+new Date(order.criadoEm).toLocaleString('pt-BR');
-    byId('order-payment').textContent='Pagamento '+order.statusPagamento+' · '+order.formaPagamento.replaceAll('_',' ')+'. Nenhum pagamento online foi processado.';
   }
   function applyStatus(next) {
     const status=STATUS[next];if(!status)return;
@@ -108,6 +107,95 @@
     if(!disposed&&!permanent&&!terminal()&&document.visibilityState==='visible')
       timer=setTimeout(load,Math.min(15000*2**Math.min(failures,2),60000));
   }
+  const retry=byId('retry-pix');
+  let retrying=false;
+  function setText(id,text) {
+    const element=byId(id);
+    if(element.textContent!==text)element.textContent=text;
+  }
+  function renderPayment(data) {
+    const labels={PIX:'Pix',DINHEIRO:'Dinheiro',CARTAO_CREDITO:'Cartão de crédito',CARTAO_DEBITO:'Cartão de débito'};
+    const amount=data.trocoPara==null?'':' · Troco de '+money(Math.round(data.troco*100))+' para '+money(Math.round(data.trocoPara*100));
+    const place=data.formaPagamento==='PIX'?'':(data.tipoAtendimento==='ENTREGA'?' · presencial na entrega':' · presencial na retirada');
+    const situation={CONFIRMADO:'Pagamento confirmado',PENDENTE:'Pagamento pendente',ESTORNADO:'Pagamento estornado'};
+    setText('order-payment',situation[data.statusPagamento]+' · '+labels[data.formaPagamento]+' · '+money(Math.round(data.total*100))+place+amount);
+    const pix=data.pix;
+    const states={AGUARDANDO:'Aguardando confirmação',CONFIRMADA:'Confirmada',EXPIRADA:'Expirada',CANCELADA:'Cancelada',FALHA:'Falha'};
+    setText('order-pix',pix?'Pix demonstrativo, sem valor real · '+states[pix.status]+(pix.codigoDemonstrativo
+      ? ' · '+pix.codigoDemonstrativo+' · Expiração: '+new Date(pix.expiraEm).toLocaleString('pt-BR'):''):'');
+    if(retry.hidden===Boolean(pix?.novaTentativaApos))retry.hidden=!pix?.novaTentativaApos;
+    const disabled=retrying||!pix?.novaTentativaApos||Date.now()<Date.parse(pix.novaTentativaApos);
+    if(retry.getAttribute('aria-disabled')!==String(disabled))retry.setAttribute('aria-disabled',String(disabled));
+    const details=byId('payment-details');
+    if(details.hidden)details.hidden=false;
+  }
+  retry.addEventListener('click',async()=>{
+    if(retry.getAttribute('aria-disabled')!=='false')return;
+    retrying=true;renderPayment(order);
+    setText('pix-feedback','Solicitando cobrança demonstrativa…');
+    try {
+      const csrf=document.querySelector('meta[name="_csrf"]');
+      const header=document.querySelector('meta[name="_csrf_header"]');
+      const response=await fetch('/api/pedidos/consulta/'+encodeURIComponent(token)+'/pix',
+        {method:'POST',cache:'no-store',headers:{[header.content]:csrf.content},signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw new Error('Nova cobrança indisponível.');
+      setText('pix-feedback','Nova cobrança solicitada.');
+    }catch(error){
+      setText('pix-feedback','Não foi possível confirmar a solicitação. Consulte o estado atualizado antes de tentar novamente.');
+    }finally{
+      if(inflight)await inflight;
+      await load();
+      retrying=false;
+      if(order)renderPayment(order);
+    }
+  });
+  const confirmDelivery=byId('confirm-delivery');
+  const deliveryFeedback=byId('delivery-confirmation-feedback');
+  function showDeliveryFeedback(state, message) {
+    deliveryFeedback.dataset.state=state;
+    deliveryFeedback.textContent=message;
+  }
+  async function sendDeliveryConfirmation() {
+    const csrf=document.querySelector('meta[name="_csrf"]');
+    const header=document.querySelector('meta[name="_csrf_header"]');
+    const url='/api/pedidos/consulta/'+encodeURIComponent(token)+'/confirmar-entrega';
+    const send=(name,value)=>fetch(url,{
+      method:'POST',cache:'no-store',headers:{[name]:value},signal:AbortSignal.timeout(10000)
+    });
+    if (header?.content && csrf?.content) {
+      const response=await send(header.content,csrf.content);
+      if (response.status!==403) return response;
+    }
+    // Uma página aberta pode continuar consultando mesmo depois de perder a sessão CSRF.
+    const renewal=await fetch('/api/pedidos/csrf',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if (!renewal.ok) throw new Error('Sessão indisponível');
+    const fresh=await renewal.json();
+    if(header)header.content=fresh.header;
+    if(csrf)csrf.content=fresh.token;
+    return send(fresh.header,fresh.token);
+  }
+  confirmDelivery.addEventListener('click',async()=>{
+    if (!order?.podeConfirmarEntrega || confirmDelivery.disabled) return;
+    confirmDelivery.disabled=true;
+    showDeliveryFeedback('pending','Confirmando recebimento…');
+    try {
+      const response=await sendDeliveryConfirmation();
+      if (response.status!==204) throw new Error('Confirmação indisponível');
+      if (inflight) await inflight;
+      clearTimer();
+      order.podeConfirmarEntrega=false;
+      if (order.status!=='CONCLUIDO') applyStatus('CONCLUIDO');
+      confirmDelivery.hidden=true;
+      showDeliveryFeedback('success','Recebimento confirmado.');
+    } catch {
+      if (inflight) await inflight;
+      await load();
+      if (order?.status==='CONCLUIDO') showDeliveryFeedback('success','Recebimento confirmado.');
+      else showDeliveryFeedback('error','Não foi possível enviar a confirmação. Confira a situação e tente novamente se necessário.');
+    } finally {
+      confirmDelivery.disabled=false;
+    }
+  });
   function load(){
     clearTimer();
     if(disposed||permanent)return Promise.resolve(order);
@@ -136,6 +224,8 @@
         order=data;
         if(!previous){byId('order-heading-title').textContent='Pedido registrado';renderSummary();button.disabled=false;}
         if(changed)applyStatus(order.status);
+        renderPayment(order);
+        if (confirmDelivery.hidden===Boolean(order.podeConfirmarEntrega)) confirmDelivery.hidden=!order.podeConfirmarEntrega;
         failures=0;if(!warning.hidden)warning.hidden=true;
         return order;
       }catch(error){
@@ -156,5 +246,6 @@
   window.addEventListener('pagehide',()=>{disposed=true;clearTimer();controller?.abort();});
   window.addEventListener('pageshow',event=>{if(event.persisted){disposed=false;if(!terminal())load();}});
   window.CafeAuroraPedido=Object.freeze({getStatus:()=>order?.status || null,jaAvaliado:()=>Boolean(order?.jaAvaliado),refresh:load});
-  load();
+  const initialLoad = load();
+  window.AuroraIntro?.waitFor(initialLoad);
 })();

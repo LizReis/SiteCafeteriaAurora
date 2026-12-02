@@ -1,0 +1,101 @@
+.site-intro {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    place-items: center;
+    background: #000;
+    opacity: 1;
+    transition: opacity .32s ease;
+}
+
+.site-intro-active .site-intro {
+    display: grid;
+}
+
+.site-intro-active:not(.site-intro-revealing) body > :not(.site-intro) {
+    visibility: hidden;
+}
+
+.site-intro-revealing .site-intro {
+    opacity: 0;
+}
+
+.site-intro-active body > :not(.site-intro),
+.site-intro-active body > :not(.site-intro) *,
+.site-intro-active body > :not(.site-intro) *::before,
+.site-intro-active body > :not(.site-intro) *::after {
+    animation-play-state: paused !important;
+}
+
+.site-intro-content {
+    display: grid;
+    justify-items: center;
+    gap: 28px;
+}
+
+.site-intro-logo {
+    display: block;
+    width: clamp(150px, 25vw, 250px);
+    height: auto;
+    animation: site-intro-logo 1.15s ease-in-out alternate infinite;
+}
+
+.site-intro-progress {
+    display: block;
+    position: relative;
+    width: 100px;
+    height: 2px;
+    overflow: hidden;
+    background: #292015;
+    border-radius: 2px;
+}
+
+.site-intro-progress::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 45%;
+    background: #b69a5c;
+    border-radius: inherit;
+    animation: site-intro-progress 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes site-intro-logo {
+    from { opacity: .65; transform: scale(.97); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes site-intro-progress {
+    from { transform: translateX(0); }
+    to { transform: translateX(122%); }
+}
+
+.menu-back {
+    margin: clamp(24px, 5vw, 48px) 0 0;
+    padding: 0;
+}
+
+.menu-back-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border: 1px solid #5d4a2c;
+    border-radius: 8px;
+    color: #dbc18b;
+    font: 400 14px/1.4 var(--fontMotserrat, sans-serif);
+    text-decoration: none;
+}
+
+.menu-back-link:hover,
+.menu-back-link:focus-visible {
+    border-color: currentColor;
+    background: #21190f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site-intro-logo, .site-intro-progress::after { animation: none; }
+    .site-intro { transition: none; }
+}

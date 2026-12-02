@@ -133,7 +133,8 @@
       }
     });
     notify();
-    reconcile();
+    const initialReconcile = reconcile();
+    window.AuroraIntro?.waitFor(initialReconcile);
   });
   function restoreStoredState() {
     try {
@@ -142,7 +143,8 @@
         .map(item => [item.id, item])).values()].slice(0, 100);
     } catch (_) { /* Mantém estado em memória se o armazenamento estiver indisponível. */ }
   }
-  window.addEventListener('pageshow', () => {
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
     // Voltar pelo histórico pode restaurar uma página congelada (bfcache).
     // Releia a store antes de reconciliar para não sobrescrever quantidades novas.
     restoreStoredState(); renderCounters(); updateBadge(); reconcile();

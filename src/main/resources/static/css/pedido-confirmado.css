@@ -11,6 +11,8 @@
 }
 
 .confirmed-layout {
+    --confirmed-heading-height: 98px;
+    --confirmed-tracking-gap: 44px;
     max-width: 1218px;
     margin: 0 auto;
     display: grid;
@@ -41,7 +43,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 98px;
+    min-height: var(--confirmed-heading-height);
 }
 
 .confirmed-large-check {
@@ -86,7 +88,7 @@
 }
 
 .tracking-card {
-    margin: 44px 0 30px 35px;
+    margin: var(--confirmed-tracking-gap) 0 30px 35px;
     background: #0c0b0a;
     border: 1px solid #161410;
     border-radius: 12px;
@@ -243,6 +245,27 @@
     gap: 22px;
 }
 
+.delivery-confirmation-feedback:not(:empty) {
+    margin: 0;
+    padding: 13px 16px;
+    border: 1px solid #654f2d;
+    border-radius: 10px;
+    background: #19140d;
+    color: #ead9b4;
+    text-align: center;
+    font: 500 clamp(15px, 1.8vw, 18px)/1.5 var(--fontMotserrat);
+}
+
+.delivery-confirmation-feedback[data-state="error"] {
+    border-color: #835045;
+    background: #251512;
+    color: #f2c7bd;
+}
+
+.delivery-confirmation-feedback:empty {
+    position: absolute;
+}
+
 .confirmed-actions button {
     display: flex;
     justify-content: center;
@@ -341,7 +364,7 @@
 
 .confirmed-summary {
     position: relative;
-    margin-top: -18px;
+    margin-top: calc(var(--confirmed-heading-height) + var(--confirmed-tracking-gap));
     background: #0a0908;
     border-radius: 13px;
     width: 100%;
@@ -1051,3 +1074,13 @@
 
 /* O consentimento usa controle nativo, sem o tamanho dos campos de texto. */
 #review-consent { width: auto; padding: 0; margin-right: 8px; }
+
+#retry-pix[hidden],
+.confirmed-actions #confirm-delivery[hidden] {
+    display: none;
+}
+
+#retry-pix[aria-disabled="true"] {
+    opacity: .65;
+    cursor: default;
+}
