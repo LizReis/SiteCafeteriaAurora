@@ -1,6 +1,6 @@
 // ANIMACOES CAFE AURORA — categorias em sequência e entrada ao rolar.
 (() => {
-  const ANIMATION_VERSION = '20261201-intro3';
+  const ANIMATION_VERSION = '20261201-menu4';
   const page = document.querySelector('.cafe-menu-page');
   if (!page) return;
 
@@ -63,6 +63,10 @@
   }
 
   function init() {
+    if (document.documentElement.classList.contains('menu-animations-seen')) {
+      showAllCategories();
+      return;
+    }
     animationStart = performance.now();
     if (reducedMotion.matches || !('IntersectionObserver' in window)) {
       showAllCategories();
@@ -80,6 +84,10 @@
   }
 
   function start() {
+    if (document.documentElement.classList.contains('menu-animations-seen')) {
+      showAllCategories();
+      return;
+    }
     if (window.AuroraIntro) {
       if (!reducedMotion.matches && 'IntersectionObserver' in window && categories.length)
         page.classList.add('coffee-reveal-enabled');
@@ -89,6 +97,14 @@
   if (document.readyState === 'loading')
     document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
+
+  // O histórico do navegador pode restaurar a página ainda animando.
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      document.documentElement.classList.add('menu-animations-seen');
+      showAllCategories();
+    }
+  });
 
   if (typeof reducedMotion.addEventListener === 'function') {
     reducedMotion.addEventListener('change', event => {

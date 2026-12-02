@@ -17,6 +17,17 @@
         (() => {
             const page = document.currentScript.dataset.page;
             if (!page) return;
+            // Cada cardápio tem sua própria primeira visita, inclusive entre aliases.
+            if (['cardapio-cafe.css', 'cardapio-drinks.css', 'cardapio-comidas.css'].includes(page)) {
+                try {
+                    const animationKey = 'aurora.menu-animation:' + page;
+                    if (sessionStorage.getItem(animationKey)) {
+                        document.documentElement.classList.add('menu-animations-seen');
+                    } else {
+                        sessionStorage.setItem(animationKey, '1');
+                    }
+                } catch { /* Sem armazenamento, mantém as animações originais. */ }
+            }
             const key = 'aurora.intro:v3:' + page;
             try {
                 if (sessionStorage.getItem(key)) return;
@@ -112,7 +123,7 @@
     <link rel="stylesheet" href="/css/style.css" th:href="@{/css/style.css}">
     <script src="/js/cart-store.js" th:src="@{/js/cart-store.js(v=20261201-intro3)}" defer></script>
     <link th:if="${pageStylesheet != null}" rel="stylesheet"
-          th:href="@{/css/{file}(file=${pageStylesheet},v=${pageStylesheet == 'pedido-confirmado.css' ? '20261130-entrega-2' : '20261019-animacoes-3'})}">
+          th:href="@{/css/{file}(file=${pageStylesheet},v=${pageStylesheet == 'pedido-confirmado.css' ? '20261130-entrega-2' : '20261201-menu4'})}">
     <script src="/js/mobile-menu.js" th:src="@{/js/mobile-menu.js(v=20261113)}" defer></script>
     <!-- Regras responsivas após o CSS local, sem sobrescrever o layout desktop. -->
     <link rel="stylesheet" href="/css/responsive.css" th:href="@{/css/responsive.css(v=20261113)}">
