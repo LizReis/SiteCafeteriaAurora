@@ -23,7 +23,7 @@
 .food-intro::after {
     content: "";
     position: absolute;
-    top: calc(var(--food-art-width) * -.24);
+    top: calc(var(--food-art-width) * -.40);
     width: var(--food-art-width);
     aspect-ratio: 913 / 1222;
     background-size: contain;
@@ -31,6 +31,7 @@
     background-repeat: no-repeat;
     pointer-events: none;
     z-index: -1;
+    opacity: 0.5;
 }
 
 .food-intro::before {
