@@ -37,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
     atualizarCarrossel();
     // Mesmas classes e animações de entrada das seções e do rodapé.
     const elementos = document.querySelectorAll('.about-title, .about-card, .reviews-title, .carousel-wrapper, .carousel-dots, .footer-col, .footer-bottom');
+    const revealSections = () => {
     if ('IntersectionObserver' in window) {
         const observer = new IntersectionObserver((entries, observador) => {
             entries.forEach(entry => {
@@ -47,4 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }, {threshold: 0.15});
         elementos.forEach(el => observer.observe(el));
     } else elementos.forEach(el => el.classList.add('revelado'));
+    };
+    if (window.AuroraIntro) window.AuroraIntro.ready.then(revealSections);
+    else revealSections();
 });

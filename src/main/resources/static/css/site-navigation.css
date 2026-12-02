@@ -5,14 +5,20 @@
     z-index: 10000;
     place-items: center;
     background: #000;
+    opacity: 1;
+    transition: opacity .32s ease;
 }
 
 .site-intro-active .site-intro {
     display: grid;
 }
 
-.site-intro-active body > :not(.site-intro) {
+.site-intro-active:not(.site-intro-revealing) body > :not(.site-intro) {
     visibility: hidden;
+}
+
+.site-intro-revealing .site-intro {
+    opacity: 0;
 }
 
 .site-intro-active body > :not(.site-intro),
@@ -91,4 +97,5 @@
 
 @media (prefers-reduced-motion: reduce) {
     .site-intro-logo, .site-intro-progress::after { animation: none; }
+    .site-intro { transition: none; }
 }

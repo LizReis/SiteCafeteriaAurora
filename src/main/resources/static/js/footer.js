@@ -23,7 +23,11 @@
         parts.forEach(element => observer.observe(element));
     };
 
+    const afterIntro = () => {
+        if (window.AuroraIntro) window.AuroraIntro.ready.then(start);
+        else start();
+    };
     if (document.readyState === 'loading')
-        document.addEventListener('DOMContentLoaded', start, { once: true });
-    else start();
+        document.addEventListener('DOMContentLoaded', afterIntro, { once: true });
+    else afterIntro();
 })();

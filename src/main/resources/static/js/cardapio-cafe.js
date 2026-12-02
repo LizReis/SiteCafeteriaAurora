@@ -1,6 +1,6 @@
 // ANIMACOES CAFE AURORA — categorias em sequência e entrada ao rolar.
 (() => {
-  const ANIMATION_VERSION = '20261201-intro';
+  const ANIMATION_VERSION = '20261201-intro3';
   const page = document.querySelector('.cafe-menu-page');
   if (!page) return;
 
@@ -80,8 +80,11 @@
   }
 
   function start() {
-    if (window.AuroraIntro) window.AuroraIntro.ready.then(init);
-    else init();
+    if (window.AuroraIntro) {
+      if (!reducedMotion.matches && 'IntersectionObserver' in window && categories.length)
+        page.classList.add('coffee-reveal-enabled');
+      window.AuroraIntro.ready.then(init);
+    } else init();
   }
   if (document.readyState === 'loading')
     document.addEventListener('DOMContentLoaded', start, { once: true });

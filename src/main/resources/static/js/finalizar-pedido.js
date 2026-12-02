@@ -56,7 +56,7 @@
       input.disabled=!active;
       if(['cep','endereco','numero','bairro'].includes(input.name))input.required=active;
     });
-    refreshQuote();
+    return refreshQuote();
   }
   const selectedPayment = () => form.querySelector('[name="pagamento"]:checked').value;
   function updatePayment() {
@@ -109,5 +109,7 @@
     } catch(error) { message(error instanceof TypeError ? 'Falha de conexão. Sua sacola foi preservada; tente novamente.' : (error.message || 'Não foi possível registrar o pedido.')); }
     finally {busy=false;render();}
   });
-  updatePayment();updateDelivery();
+  updatePayment();
+  const initialQuote = updateDelivery();
+  window.AuroraIntro?.waitFor(initialQuote);
 })();

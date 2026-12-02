@@ -9,30 +9,31 @@
     <meta name="theme-color" content="#000000">
     <title th:text="${pageTitle}">Café Aurora</title>
     <link rel="preload" as="image" th:href="@{/img/logo-agrupada.svg}">
+    <style>
+        html.site-intro-active { background: #000; }
+        html.site-intro-active:not(.site-intro-revealing) body > :not(.site-intro) { visibility: hidden; }
+    </style>
     <script th:attr="data-page=${pageStylesheet}">
         (() => {
             const page = document.currentScript.dataset.page;
             if (!page) return;
-            const key = 'aurora.intro:v2:' + page;
+            const key = 'aurora.intro:v3:' + page;
             try {
                 if (sessionStorage.getItem(key)) return;
-            } catch {
-                // Sem armazenamento, a navegação continua normalmente.
-                return;
-            }
+            } catch { /* Ainda permite a abertura sem armazenamento. */ }
 
             const root = document.documentElement;
             const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
             const minimum = reduced ? 350 : 1800;
             const pending = [];
             let release;
+            let closing = false;
             let finished = false;
-            let visibleAt = 0;
             const ready = new Promise(resolve => { release = resolve; });
             window.AuroraIntro = {
                 ready,
                 waitFor: promise => {
-                    if (!finished) pending.push(Promise.resolve(promise).catch(() => {}));
+                    if (!closing) pending.push(Promise.resolve(promise).catch(() => {}));
                 }
             };
             root.classList.add('site-intro-active');
@@ -42,50 +43,74 @@
                 finished = true;
                 clearTimeout(limit);
                 try { sessionStorage.setItem(key, '1'); } catch {}
-                root.classList.remove('site-intro-active');
+                root.classList.remove('site-intro-active', 'site-intro-revealing');
                 release();
             };
-            // Evita bloquear a navegação se alguma imagem, fonte ou API não responder.
-            const limit = setTimeout(finish, 12000);
+            const reveal = () => {
+                if (closing) return;
+                closing = true;
+                clearTimeout(limit);
+                const overlay = document.getElementById('site-intro');
+                if (reduced || !overlay) { finish(); return; }
+                // Mostra a página por trás do overlay, ainda com os keyframes pausados.
+                overlay.addEventListener('transitionend', event => {
+                    if (event.target === overlay && event.propertyName === 'opacity') finish();
+                });
+                root.classList.add('site-intro-revealing');
+                setTimeout(finish, 450);
+            };
+            // Fallback de conectividade, não é o gatilho normal de saída.
+            const limit = setTimeout(reveal, 12000);
             const loaded = new Promise(resolve => {
                 if (document.readyState === 'complete') resolve();
                 else window.addEventListener('load', resolve, { once: true });
             });
-            const decode = img => img.decode
-                ? img.decode().catch(() => {})
-                : Promise.resolve();
+            const decode = img => img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+            const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+            const inViewport = element => {
+                const rect = element.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0 && rect.bottom >= 0 && rect.top < innerHeight;
+            };
 
             document.addEventListener('DOMContentLoaded', async () => {
                 const logo = document.querySelector('.site-intro-logo');
                 if (logo) await decode(logo);
-                // A duração mínima conta a partir de uma pintura com a logo disponível.
-                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-                visibleAt = performance.now();
+                await frame(); await frame();
+                const visibleAt = performance.now();
+                // Recursos de dados registrados pelos scripts da página (pedido, sacola, cotação).
+                await Promise.allSettled(pending);
+                if (closing) return;
 
-                // Antecipe somente imagens lazy que já estão na primeira área visível.
-                const visibleImages = [...document.querySelectorAll('img[loading="lazy"]')]
-                    .filter(img => {
-                        const rect = img.getBoundingClientRect();
-                        return rect.bottom >= 0 && rect.top < window.innerHeight;
-                    });
-                visibleImages.forEach(img => { img.loading = 'eager'; });
-
-                await loaded;
+                // Inclui imagens inseridas pela consulta inicial. Não força imagens fora da tela.
+                const images = [...document.images].filter(inViewport);
+                images.forEach(img => { if (img.loading === 'lazy') img.loading = 'eager'; });
+                // O vídeo da Home fica no primeiro frame até o fim da abertura.
+                const videos = [...document.querySelectorAll('video[data-intro-video]')].filter(inViewport);
+                const videoReady = video => new Promise(resolve => {
+                    if (video.readyState >= 2 || video.error) { resolve(); return; }
+                    video.addEventListener('loadeddata', resolve, { once: true });
+                    video.addEventListener('error', resolve, { once: true });
+                    video.querySelector('source')?.addEventListener('error', resolve, { once: true });
+                });
+                // Força o cálculo do layout antes de consultar a prontidão das fontes.
+                root.getBoundingClientRect();
                 await Promise.allSettled([
+                    loaded,
                     document.fonts ? document.fonts.ready : Promise.resolve(),
-                    ...visibleImages.map(decode),
-                    ...pending
+                    ...images.map(decode),
+                    ...videos.map(videoReady)
                 ]);
-                const remaining = Math.max(0, minimum - (performance.now() - visibleAt));
-                setTimeout(finish, remaining);
+                if (closing) return;
+                await frame(); await frame();
+                setTimeout(reveal, Math.max(0, minimum - (performance.now() - visibleAt)));
             }, { once: true });
         })();
     </script>
-    <link rel="stylesheet" th:href="@{/css/site-navigation.css(v=2)}">
+    <link rel="stylesheet" th:href="@{/css/site-navigation.css(v=3)}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="/css/style.css" th:href="@{/css/style.css}">
-    <script src="/js/cart-store.js" th:src="@{/js/cart-store.js(v=20261031)}" defer></script>
+    <script src="/js/cart-store.js" th:src="@{/js/cart-store.js(v=20261201-intro3)}" defer></script>
     <link th:if="${pageStylesheet != null}" rel="stylesheet"
           th:href="@{/css/{file}(file=${pageStylesheet},v=${pageStylesheet == 'pedido-confirmado.css' ? '20261130-entrega-2' : '20261019-animacoes-3'})}">
     <script src="/js/mobile-menu.js" th:src="@{/js/mobile-menu.js(v=20261113)}" defer></script>

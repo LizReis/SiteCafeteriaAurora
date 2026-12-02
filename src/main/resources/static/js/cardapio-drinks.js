@@ -10,7 +10,7 @@
   const visibleCategories = new Set();
   const scheduled = new Set();
   let previousRevealAt = 0;
-  const VERSION = '20261201-intro';
+  const VERSION = '20261201-intro3';
 
   function schedule(fn, delay) {
     const id = window.setTimeout(() => { timers.delete(id); fn(); }, delay);
@@ -64,8 +64,11 @@
   }
 
   function start() {
-    if (window.AuroraIntro) window.AuroraIntro.ready.then(init);
-    else init();
+    if (window.AuroraIntro) {
+      if (!reducedMotion.matches && 'IntersectionObserver' in window && categories.length)
+        page.classList.add('drink-reveal-enabled');
+      window.AuroraIntro.ready.then(init);
+    } else init();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
