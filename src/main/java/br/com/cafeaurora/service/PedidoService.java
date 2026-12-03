@@ -35,6 +35,8 @@ public class PedidoService {
     private final BigDecimal taxaEntrega;
     private final SecureRandom random = new SecureRandom();
     private boolean demoPublica;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private CapacidadeDemo capacidadeDemo;
 
     @org.springframework.beans.factory.annotation.Autowired
     void configurarAmbiente(org.springframework.core.env.Environment ambiente) {
@@ -73,8 +75,10 @@ public class PedidoService {
         String idem=hash(chave), requisicao=hash(request.resumoIdempotencia());
         try {
             return transacao.execute(tx -> {
+                if (capacidadeDemo != null) capacidadeDemo.bloquearCriacaoPedido();
                 var anterior=pedidos.findByIdempotenciaHash(idem);
                 if(anterior.isPresent()) return repetido(anterior.get(),requisicao);
+                if (capacidadeDemo != null) capacidadeDemo.verificarNovoPedido();
                 var cotacao=cotacoes.findById(hash(request.cotacao())).orElseThrow(() ->
                     new RegraNegocioException("Cotação inválida. Atualize o resumo e revise os valores."));
                 var validados=consultarItens(request.itens());

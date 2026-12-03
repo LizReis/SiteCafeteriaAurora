@@ -9,6 +9,7 @@
   const summary=document.getElementById('confirmed-summary');
   const detailsButton=document.getElementById('toggle-confirmed-details');
   const photo=document.getElementById('review-photo');
+  const maxPhotoMb=Number(photo.dataset.maxMb)||5;
   const photoFeedback=document.getElementById('review-photo-feedback');
   const photoPreview=document.getElementById('review-photo-preview');
   const thumbnail=document.getElementById('review-photo-thumbnail');
@@ -68,8 +69,8 @@
     if(!['image/jpeg','image/png','image/webp'].includes(file.type)) {
       photoFeedback.textContent='Formato inválido. Use JPG, PNG ou WebP.';photo.value='';return;
     }
-    if(file.size>5*1024*1024){
-      photoFeedback.textContent='A foto deve ter no máximo 5 MB.';photo.value='';return;
+    if(file.size>maxPhotoMb*1024*1024){
+      photoFeedback.textContent='A foto deve ter no máximo '+maxPhotoMb+' MB.';photo.value='';return;
     }
     selectedPhoto=file;
     objectURL=URL.createObjectURL(file);
@@ -117,7 +118,7 @@
     if(!stars){error.textContent='Selecione de 1 a 5 estrelas.';error.hidden=false;radios[0].focus();return;}
     if(commentValue.length<5){error.textContent='Escreva um comentário com pelo menos 5 caracteres.';error.hidden=false;comment.focus();return;}
     if(photo.files.length>1||(photo.files.length>0&&selectedPhoto!==photo.files[0])){
-      error.textContent='Selecione apenas uma foto válida de até 5 MB.';error.hidden=false;return;
+      error.textContent='Selecione apenas uma foto válida de até '+maxPhotoMb+' MB.';error.hidden=false;return;
     }
     if(!document.getElementById('review-consent').checked){error.textContent='Autorize a publicação após aprovação para enviar.';error.hidden=false;return;}
     const referencia=new URLSearchParams(location.hash.slice(1)).get('pedido');
@@ -141,7 +142,7 @@
       if(!response.ok){
         if(response.status===409){const current=await window.CafeAuroraPedido.refresh();if(current?.jaAvaliado){success();return;}}
         const data=await response.json().catch(()=>null);
-        throw new Error(data?.mensagem||(response.status===413?'A foto deve ter até 5 MB.':response.status===403?'Sua sessão expirou. Atualize a página.':'Não foi possível registrar a avaliação.'));
+        throw new Error(data?.mensagem||(response.status===413?'A foto deve ter até '+maxPhotoMb+' MB.':response.status===403?'Sua sessão expirou. Atualize a página.':'Não foi possível registrar a avaliação.'));
       }
       success();
     } catch(failure) {

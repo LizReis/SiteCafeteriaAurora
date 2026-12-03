@@ -160,4 +160,45 @@ class PostgresIntegracaoTests {
         assertTrue(cotacoes.existsById(valida));
         assertEquals(pedidosAntes, jdbc.queryForObject("select count(*) from pedidos", Long.class));
     }
+
+    @Autowired PedidoRepository pedidoRepo;
+    @Autowired AvaliacaoFotoRepository fotoRepo;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    @Test void capacidadeDemoPreservaRegistrosELimitaNovosQuandoCheia() {
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(), 1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA, itens));
+        var req = new PedidoRequest("Cliente fictício","11999999999","demo@example.com",
+            TipoAtendimento.RETIRADA,FormaPagamento.DINHEIRO,null,null,itens,cotacao.cotacao());
+        var pedido = pedidos.criar(req, UUID.randomUUID().toString());
+        long antes = pedidoRepo.count();
+        var quota = new CapacidadeDemo(jdbc,pedidoRepo,fotoRepo,1,1);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        assertThrows(br.com.cafeaurora.exception.CapacidadeDemoException.class, () ->
+            tx.executeWithoutResult(status -> {
+                quota.bloquearCriacaoPedido();
+                quota.verificarNovoPedido();
+            }));
+        assertEquals(antes,pedidoRepo.count());
+        assertEquals(pedido.id(), pedidos.consultar(pedido.referencia()).id());
+    }
+
+    @Test void fotoExcessivaNaDemoNaoConsomeAvaliacao() {
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(), 1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA, itens));
+        var pedido = pedidos.criar(new PedidoRequest("Cliente fictício","11999999999","demo@example.com",
+            TipoAtendimento.RETIRADA,FormaPagamento.DINHEIRO,null,null,itens,cotacao.cotacao()),UUID.randomUUID().toString());
+        admin.atualizarStatus(pedido.id(),StatusPedido.EM_PREPARO);
+        admin.atualizarStatus(pedido.id(),StatusPedido.PRONTO);
+        pagamentos.confirmarPresencial(pedido.id(),"teste");
+        admin.atualizarStatus(pedido.id(),StatusPedido.CONCLUIDO);
+        var req = new AvaliacaoRequest(pedido.referencia(),"Autor fictício",5,"Avaliação demonstrativa",true);
+        var grande = new MockMultipartFile("foto","teste.png","image/png",new byte[1024*1024+1]);
+        assertThrows(br.com.cafeaurora.exception.EntradaInvalidaException.class, () -> avaliacoes.registrar(req,grande));
+        assertFalse(avaliacaoRepo.existsByPedidoId(pedido.id()));
+        avaliacoes.registrar(req,null);
+        assertTrue(avaliacaoRepo.existsByPedidoId(pedido.id()));
+    }
 }
