@@ -22,13 +22,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 // Somente banco PostgreSQL descartável, explicitamente indicado para este teste.
 @EnabledIfEnvironmentVariable(named = "CAFE_POSTGRES_TEST", matches = "true")
-@ActiveProfiles("postgres")
+@ActiveProfiles({"postgres", "demo"})
 @SpringBootTest(properties = {
     "spring.datasource.url=${CAFE_TEST_DB_URL}",
     "spring.datasource.username=${CAFE_TEST_DB_USER}",
     "spring.datasource.password=${CAFE_TEST_DB_PASSWORD}",
     "spring.jpa.hibernate.ddl-auto=validate",
     "spring.flyway.enabled=true",
+    "cafe.pix.agendador=false",
+    "cafe.pix.atraso=0s",
     "cafe.admin.password=senha-exclusiva-para-testes"
 })
 class PostgresIntegracaoTests {
@@ -85,5 +87,25 @@ class PostgresIntegracaoTests {
         assertEquals("image/jpeg", foto.tipoMime());
         assertTrue(foto.conteudo().length > 0);
         assertNotNull(ImageIO.read(new java.io.ByteArrayInputStream(foto.conteudo())));
+    }
+
+    @Test void pixDemonstrativoNoPostgresNaoRealizaCobrancaReal() {
+        assertTrue(pagamentos.pixDisponivel());
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(), 1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA, itens));
+        var req = new PedidoRequest("Cliente fictício", "11999999999", "demo@example.com",
+            TipoAtendimento.RETIRADA, FormaPagamento.PIX, null, null, itens, cotacao.cotacao());
+        var pedido = pedidos.criar(req, UUID.randomUUID().toString());
+        assertEquals(StatusPagamento.PENDENTE, pedido.statusPagamento());
+        assertEquals(StatusCobrancaPix.AGUARDANDO, pedido.pix().status());
+        assertTrue(pedido.pix().codigoDemonstrativo().startsWith("DEMONSTRACAO-SEM-VALOR-"));
+        pagamentos.reconciliar(pedido.id());
+        pagamentos.reconciliar(pedido.id());
+        var confirmado = pedidos.consultar(pedido.referencia());
+        assertEquals(StatusPagamento.CONFIRMADO, confirmado.statusPagamento());
+        assertEquals(StatusCobrancaPix.CONFIRMADA, confirmado.pix().status());
+        assertEquals(2, pagamentos.detalhar(pedido.id()).eventos().size());
+        assertEquals("DEMONSTRACAO", pagamentos.detalhar(pedido.id()).cobrancas().getFirst().getGateway());
     }
 }

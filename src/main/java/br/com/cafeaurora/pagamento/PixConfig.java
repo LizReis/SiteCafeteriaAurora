@@ -36,8 +36,12 @@ public class PixConfig {
     @Bean
     Clock relogioPagamentos(Opcoes opcoes, Environment ambiente) {
         var perfis = Set.of(ambiente.getActiveProfiles());
-        if (opcoes.demonstracao() && (perfis.isEmpty() || !Set.of("dev", "test").containsAll(perfis)))
-            throw new IllegalStateException("Pix demonstrativo exige perfis exclusivamente dev ou test");
+        boolean demoPublica = perfis.equals(Set.of("demo", "postgres"));
+        if (perfis.contains("demo") && !demoPublica)
+            throw new IllegalStateException("O perfil demo exige exclusivamente demo e postgres");
+        if (opcoes.demonstracao() && !demoPublica
+            && (perfis.isEmpty() || !Set.of("dev", "test").containsAll(perfis)))
+            throw new IllegalStateException("Pix demonstrativo exige dev/test ou demo com postgres");
         return Clock.systemUTC();
     }
 }
