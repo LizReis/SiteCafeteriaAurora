@@ -142,4 +142,22 @@ class PostgresIntegracaoTests {
         assertTrue(html.contains("readonly"));
         assertTrue(html.contains("Nenhum pagamento ou entrega será realizado."));
     }
+
+    @Autowired CotacaoPedidoRepository cotacoes;
+    @Autowired LimpezaCotacoesDemo limpeza;
+
+    @Test void limpaSomenteCotacoesAntigasSemAfetarPedidos() {
+        var agora = java.time.Instant.now();
+        String antiga = "a".repeat(64), recente = "b".repeat(64), valida = "c".repeat(64);
+        String resumo = "d".repeat(64);
+        cotacoes.saveAndFlush(new br.com.cafeaurora.model.CotacaoPedido(antiga,resumo,agora.minusSeconds(7200)));
+        cotacoes.saveAndFlush(new br.com.cafeaurora.model.CotacaoPedido(recente,resumo,agora.minusSeconds(60)));
+        cotacoes.saveAndFlush(new br.com.cafeaurora.model.CotacaoPedido(valida,resumo,agora.plusSeconds(900)));
+        Long pedidosAntes = jdbc.queryForObject("select count(*) from pedidos", Long.class);
+        limpeza.limpar();
+        assertFalse(cotacoes.existsById(antiga));
+        assertTrue(cotacoes.existsById(recente));
+        assertTrue(cotacoes.existsById(valida));
+        assertEquals(pedidosAntes, jdbc.queryForObject("select count(*) from pedidos", Long.class));
+    }
 }
