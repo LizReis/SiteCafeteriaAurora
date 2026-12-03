@@ -29,3 +29,6 @@ unset CAFE_POSTGRES_TEST CAFE_TEST_DB_URL CAFE_TEST_DB_USER CAFE_TEST_DB_PASSWOR
 ./mvnw verify
 ```
 O teste verifica migração, catálogo inicial, idempotência, pedido, pagamento presencial, histórico e foto de avaliação. O Pix ainda deve ser validado no perfil de demonstração posterior. Não declarar compatibilidade completa até a execução real da regressão e dos testes PostgreSQL.
+
+## Execução automatizada
+O workflow `.github/workflows/validacao-java-postgres.yml` executa uma única chamada Maven verify, com PostgreSQL 17 descartável no GitHub Actions e H2 em memória para os demais testes. As credenciais do contêiner são fictícias e não acessam serviços externos. O resumo exige que o teste PostgreSQL tenha sido executado, e os relatórios JUnit são armazenados por sete dias. A aprovação depende do resultado real do workflow.
