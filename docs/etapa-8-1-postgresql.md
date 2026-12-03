@@ -32,3 +32,6 @@ O teste verifica migração, catálogo inicial, idempotência, pedido, pagamento
 
 ## Execução automatizada
 O workflow `.github/workflows/validacao-java-postgres.yml` executa uma única chamada Maven verify, com PostgreSQL 17 descartável no GitHub Actions e H2 em memória para os demais testes. As credenciais do contêiner são fictícias e não acessam serviços externos. O resumo exige que o teste PostgreSQL tenha sido executado, e os relatórios JUnit são armazenados por sete dias. A aprovação depende do resultado real do workflow.
+
+## Primeira execução — 03/12/2026
+[GitHub Actions 47217854645](https://github.com/LizReis/SiteCafeteriaAurora/actions/runs/47217854645): 307 testes, 304 aprovações, 3 falhas, 0 erros e 0 ignorados. O teste PostgreSQL completo passou, incluindo migração V1 e foto. As três falhas ocorreram em PaginasCompartilhadasTests, que ainda exigia rodapé nos cardápios individuais, removido intencionalmente no commit d318d95. A correção mantém os oito cenários existentes e separa o contrato das páginas com rodapé do contrato dos cardápios com cabeçalho e retorno, sem rodapé. Nenhum template ou regra de persistência foi modificado. Nova execução integral necessária antes de encerrar a etapa.
