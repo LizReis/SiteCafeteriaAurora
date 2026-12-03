@@ -1,0 +1,31 @@
+# Etapa 8.1 — PostgreSQL
+
+## Escopo
+Mantém Spring Boot, Thymeleaf e H2 local. Adiciona o perfil `postgres`, o driver pgJDBC e migrações Flyway para um banco novo. Não publica serviços, não habilita Pix no perfil externo e não transfere dados locais. A carga inicial reutiliza o catálogo de desenvolvimento (6 categorias, 9 produtos), somente quando ambos estiverem vazios.
+
+## Conexão
+O Maven usa a versão do driver gerenciada pelo Spring Boot. O perfil `postgres` configura o DataSource com `CAFE_DB_URL`, `CAFE_DB_USER` e `CAFE_DB_PASSWORD`. HikariCP reutiliza até quatro conexões. Flyway executa a migração V1; Hibernate valida o esquema e Spring Data JPA mantém as operações dos repositórios. O H2 continua com a configuração anterior e Flyway desabilitado.
+
+Use uma URL direta JDBC e TLS validado para a hospedagem, sem usuário ou senha na URL. Exemplo de formato (host fictício):
+```
+jdbc:postgresql://host.neon.tech:5432/cafeaurora?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory
+```
+Não publique credenciais no Git. Não combine o perfil postgres com dev. Ainda não habilite acesso público: o perfil demo, política de dados fictícios, Docker e configuração do provedor são etapas posteriores.
+
+## Esquema
+V1 define tabelas, chaves, índices e restrições conforme as entidades atuais. Não altera H2. `ddl-auto=validate` impede que Hibernate altere o esquema externo automaticamente. Flyway não faz baseline automático e não permite clean. Novas alterações devem ser V2, V3 etc.
+
+A foto mantém o mapeamento @Lob byte[] existente: BLOB no H2 e OID no PostgreSQL. A gravação e a leitura são transacionais. Se for introduzida exclusão de fotos, tratar também a remoção dos Large Objects, evitando objetos órfãos. Uma mudança futura para bytea deve incluir migração específica.
+
+## Validação pendente
+Não houve execução independente neste ambiente: não há acesso de rede para clonar/baixar dependências nem servidor PostgreSQL local. O teste de integração opt-in usa banco real e dedicado, recém-criado, descartável. Nunca execute em banco do portfólio. Exemplo de configuração local:
+```bash
+export CAFE_POSTGRES_TEST=true
+export CAFE_TEST_DB_URL=jdbc:postgresql://localhost:5432/aurora_test
+export CAFE_TEST_DB_USER=aurora_test
+# Defina CAFE_TEST_DB_PASSWORD no ambiente, sem versionar.
+./mvnw -Dtest=PostgresIntegracaoTests test
+unset CAFE_POSTGRES_TEST CAFE_TEST_DB_URL CAFE_TEST_DB_USER CAFE_TEST_DB_PASSWORD
+./mvnw verify
+```
+O teste verifica migração, catálogo inicial, idempotência, pedido, pagamento presencial, histórico e foto de avaliação. O Pix ainda deve ser validado no perfil de demonstração posterior. Não declarar compatibilidade completa até a execução real da regressão e dos testes PostgreSQL.

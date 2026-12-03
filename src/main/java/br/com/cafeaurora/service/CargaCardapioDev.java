@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
-@Service @Profile("dev")
+@Service @Profile({"dev", "postgres"})
 public class CargaCardapioDev {
     private final CategoriaRepository categorias;
     private final ProdutoRepository produtos;
