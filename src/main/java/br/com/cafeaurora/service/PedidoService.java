@@ -34,6 +34,12 @@ public class PedidoService {
     private final TransactionTemplate transacao;
     private final BigDecimal taxaEntrega;
     private final SecureRandom random = new SecureRandom();
+    private boolean demoPublica;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void configurarAmbiente(org.springframework.core.env.Environment ambiente) {
+        demoPublica = ambiente.acceptsProfiles(org.springframework.core.env.Profiles.of("demo"));
+    }
     public PedidoService(PedidoRepository pedidos, ProdutoRepository produtos, CotacaoPedidoRepository cotacoes,
         HistoricoStatusPedidoService historico, PagamentoService pagamentos, Validator validator, PlatformTransactionManager manager,
         @Value("${cafe.pedido.taxa-entrega:7.00}") BigDecimal taxaEntrega) {
@@ -55,8 +61,11 @@ public class PedidoService {
             return new CotacaoResponse(token,expira,itens,subtotal,taxa,subtotal.add(taxa));
         });
     }
-    public PedidoResponse criar(PedidoRequest request, String chave) {
-        validar(request);
+    public PedidoResponse criar(PedidoRequest entrada, String chave) {
+        validar(entrada);
+        // Normaliza antes do hash e da persistência, inclusive em chamadas diretas à API.
+        final PedidoRequest request = demoPublica ? DadosDemonstracao.normalizar(entrada) : entrada;
+        if (demoPublica) validar(request);
         if(chave==null || !chave.matches("[a-zA-Z0-9_-]{32,100}"))
             throw new EntradaInvalidaException("Idempotency-Key obrigatório, entre 32 e 100 caracteres seguros");
         if(request.tipoAtendimento()==TipoAtendimento.ENTREGA && request.endereco()==null)

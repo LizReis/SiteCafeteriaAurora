@@ -10,7 +10,8 @@
     <div class="order-heading">
       <div class="order-kicker"><span>Seus pedidos</span><i aria-hidden="true"></i></div>
       <h1>Finalizar pedido</h1>
-      <p>Revise suas informações e conclua sua compra</p>
+      <p th:unless="${demoPublica}">Revise suas informações e conclua sua compra</p>
+      <p th:if="${demoPublica}" class="payment-notice">Demonstração de portfólio. Utilize os dados fictícios já preenchidos. Nenhum pagamento ou entrega será realizado.</p>
     </div>
 
     <div class="order-columns checkout-columns">
@@ -18,17 +19,17 @@
         <section class="checkout-card" aria-labelledby="contato-titulo">
           <div class="checkout-card-heading">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3z"/></svg>
-            <div><h2 id="contato-titulo">Contato</h2><p>Informe seus dados para o pedido</p></div>
+            <div><h2 id="contato-titulo">Contato</h2><p th:text="${demoPublica ? 'Dados fictícios preenchidos automaticamente' : 'Informe seus dados para o pedido'}">Informe seus dados para o pedido</p></div>
           </div>
           <div class="form-grid two">
             <label>Nome completo:
-              <input name="nome" autocomplete="name" required maxlength="120" placeholder="Seu nome completo">
+              <input name="nome" autocomplete="name" th:attr="autocomplete=${demoPublica ? 'off' : 'name'}" required maxlength="120" placeholder="Seu nome completo" th:readonly="${demoPublica}" th:value="${demoPublica ? demoNome : ''}">
             </label>
             <label>Telefone:
-              <input name="telefone" type="tel" autocomplete="tel" required maxlength="20" placeholder="(00) 00000-0000">
+              <input name="telefone" type="tel" autocomplete="tel" th:attr="autocomplete=${demoPublica ? 'off' : 'tel'}" required maxlength="20" placeholder="(00) 00000-0000" th:readonly="${demoPublica}" th:value="${demoPublica ? demoTelefone : ''}">
             </label>
             <label class="span-all">E-mail:
-              <input name="email" type="email" autocomplete="email" required maxlength="150" placeholder="voce@exemplo.com">
+              <input name="email" type="email" autocomplete="email" th:attr="autocomplete=${demoPublica ? 'off' : 'email'}" required maxlength="150" placeholder="voce@exemplo.com" th:readonly="${demoPublica}" th:value="${demoPublica ? demoEmail : ''}">
             </label>
           </div>
         </section>
@@ -78,19 +79,19 @@
           </div>
           <div id="delivery-fields" class="form-grid delivery-grid">
             <label>CEP:
-              <input name="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" required placeholder="00000-000">
+              <input name="cep" inputmode="numeric" autocomplete="postal-code" th:attr="autocomplete=${demoPublica ? 'off' : 'postal-code'}" maxlength="9" required placeholder="00000-000" th:readonly="${demoPublica}" th:value="${demoPublica ? demoEndereco.cep() : ''}">
             </label>
             <label class="span-2">Endereço:
-              <input name="endereco" autocomplete="street-address" maxlength="180" required placeholder="Rua / Avenida">
+              <input name="endereco" autocomplete="street-address" th:attr="autocomplete=${demoPublica ? 'off' : 'street-address'}" maxlength="180" required placeholder="Rua / Avenida" th:readonly="${demoPublica}" th:value="${demoPublica ? demoEndereco.logradouro() : ''}">
             </label>
             <label>Número:
-              <input name="numero" maxlength="12" required placeholder="Nº">
+              <input name="numero" maxlength="12" required placeholder="Nº" autocomplete="off" th:readonly="${demoPublica}" th:value="${demoPublica ? demoEndereco.numero() : ''}">
             </label>
             <label>Complemento:
-              <input name="complemento" maxlength="80" placeholder="Apto, bloco...">
+              <input name="complemento" maxlength="80" placeholder="Apto, bloco..." th:readonly="${demoPublica}" autocomplete="off">
             </label>
             <label>Bairro:
-              <input name="bairro" maxlength="80" required placeholder="Bairro">
+              <input name="bairro" maxlength="80" required placeholder="Bairro" autocomplete="off" th:readonly="${demoPublica}" th:value="${demoPublica ? demoEndereco.bairro() : ''}">
             </label>
           </div>
           <p id="pickup-notice" class="payment-notice" hidden>Retirada ilustrativa: a cafeteria ainda não possui ponto de retirada real cadastrado.</p>
@@ -101,7 +102,7 @@
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="16" rx="3"/><path d="M6 8h12M6 12h8M8 19l-3 3v-3"/></svg>
             <div><h2 id="observacoes-titulo">Observações do pedido</h2><p>Alguma observação? (Opcional)</p></div>
           </div>
-          <textarea name="observacoes" maxlength="500" rows="2" placeholder="Ex.: sem açúcar, retirar ingrediente..."></textarea>
+          <textarea name="observacoes" maxlength="500" rows="2" placeholder="Ex.: sem açúcar, retirar ingrediente..." th:readonly="${demoPublica}" th:placeholder="${demoPublica ? 'Campo desabilitado na demonstração' : 'Ex.: sem açúcar, retirar ingrediente...'}"></textarea>
         </section>
       </form>
 

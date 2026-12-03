@@ -108,4 +108,38 @@ class PostgresIntegracaoTests {
         assertEquals(2, pagamentos.detalhar(pedido.id()).eventos().size());
         assertEquals("DEMONSTRACAO", pagamentos.detalhar(pedido.id()).cobrancas().getFirst().getGateway());
     }
+
+    @Test void demoDescartaDadosPessoaisEnviadosDiretamenteAoServico() {
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(), 1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.ENTREGA, itens));
+        var req = new PedidoRequest("Nome que não deve ser salvo", "11912345678", "privado@example.com",
+            TipoAtendimento.ENTREGA, FormaPagamento.DINHEIRO,
+            new EnderecoRequest("01310000", "Endereço que não deve ser salvo", "123", "Complemento", "Bairro"),
+            "Observação privada", itens, cotacao.cotacao());
+        var chave = UUID.randomUUID().toString();
+        var pedido = pedidos.criar(req, chave);
+        var salvo = admin.detalhar(pedido.id());
+        assertEquals(DadosDemonstracao.NOME, salvo.cliente());
+        assertEquals(DadosDemonstracao.TELEFONE, salvo.telefone());
+        assertEquals(DadosDemonstracao.EMAIL, salvo.email());
+        assertEquals(DadosDemonstracao.ENDERECO.formatado(), salvo.endereco());
+        assertNull(salvo.observacoes());
+        assertEquals(DadosDemonstracao.ENDERECO.formatado(), pedido.enderecoEntrega());
+        assertEquals(pedido.id(), pedidos.criar(DadosDemonstracao.normalizar(req), chave).id());
+    }
+
+    @Autowired org.springframework.web.context.WebApplicationContext context;
+
+    @Test void checkoutPublicoExibeDadosFicticiosPreenchidos() throws Exception {
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).build();
+        var html = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/finalizar-pedido"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+            .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(html.contains("Cliente demonstrativo"));
+        assertTrue(html.contains("cliente@example.invalid"));
+        assertTrue(html.contains("Rua Demonstrativa"));
+        assertTrue(html.contains("readonly"));
+        assertTrue(html.contains("Nenhum pagamento ou entrega será realizado."));
+    }
 }

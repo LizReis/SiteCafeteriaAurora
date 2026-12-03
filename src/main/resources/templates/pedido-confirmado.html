@@ -194,7 +194,8 @@
                 </svg>
               </button>
             </div>
-            <p class="review-demo-note">Seu nome de exibição, comentário e foto poderão ser publicados somente após aprovação.</p>
+            <p class="review-demo-note" th:unless="${demoPublica}">Seu nome de exibição, comentário e foto poderão ser publicados somente após aprovação.</p>
+            <p class="review-demo-note" th:if="${demoPublica}">Use um nome fictício e não inclua dados pessoais no comentário ou na foto. A avaliação somente será publicada após aprovação.</p>
           </form>
         </section>
         <section id="confirmed-review-thanks" class="confirmed-review-thanks" aria-labelledby="review-thanks-title"
