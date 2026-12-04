@@ -55,10 +55,14 @@ check_html "/" 'id="logo-aurora"' "Página inicial"
 check_html "/cardapio-cafe" 'data-product-id=' "Catálogo inicial renderizado"
 check_html "/finalizar-pedido" 'cliente@example.invalid' "Checkout com dados fictícios"
 check_html "/finalizar-pedido" 'Pix demonstrativo' "Pix disponível"
-status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$base/admin")
-[[ "$status" == 302 || "$status" == 303 ]] || fail "Área administrativa: HTTP $status, esperado redirecionamento"
-echo "OK: área administrativa protegida"
-status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$base/api/admin/produtos")
+# Reproduz navegação HTML, como AdminIntegracaoTests: curl envia Accept: */* por padrão.
+redirect=$(curl -sS --max-time 10 -H 'Accept: text/html' -o /dev/null -w '%{http_code} %{redirect_url}' "$base/admin")
+status=${redirect%% *}
+location=${redirect#* }
+[[ "$status" == 302 || "$status" == 303 ]] || fail "Área administrativa: HTTP $status, esperado redirecionamento HTML"
+[[ "$location" == "$base/admin/login" || "$location" == "/admin/login" ]] || fail "Área administrativa: destino de redirecionamento inesperado: $location"
+echo "OK: área administrativa redireciona ao login"
+status=$(curl -sS --max-time 10 -H 'Accept: application/json' -o /dev/null -w '%{http_code}' "$base/api/admin/produtos")
 [[ "$status" == 401 ]] || fail "API administrativa: HTTP $status, esperado 401"
 echo "OK: API administrativa protegida"
 echo "Docker demo: inicialização, catálogo, checkout, Pix, usuário sem root e proteção administrativa aprovados."
