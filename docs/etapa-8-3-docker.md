@@ -10,7 +10,7 @@ Dockerfile multi-stage: JDK 21 compila o JAR com Maven Wrapper; JRE 21 executa s
 SPRING_PROFILES_ACTIVE=demo (padrão da imagem), PORT (padrão 8080), CAFE_DB_URL, CAFE_DB_USER, CAFE_DB_PASSWORD, CAFE_ADMIN_USERNAME (opcional), CAFE_ADMIN_PASSWORD (obrigatória). A URL deve usar TLS com verificação de certificado em Neon. Não passar segredos como argumentos de build.
 
 ## Disponibilidade
-GET /healthz devolve status UP somente quando a aplicação demo atende HTTP. Não verifica conectividade contínua ao banco: evita que sondagens de saúde mantenham o banco serverless ativo. A inicialização exige migração e validação de esquema bem-sucedidas. O teste de fumaça verifica páginas que consultam o banco.
+GET /healthz devolve HTTP 200 e status UP somente quando a aplicação demo está em ReadinessState.ACCEPTING_TRAFFIC, após concluir os runners de inicialização. Antes disso, quando o servidor HTTP já estiver disponível, devolve 503 e status STARTING. Não verifica conectividade contínua ao banco: evita que sondagens de saúde mantenham o banco serverless ativo. A inicialização exige migração e validação de esquema bem-sucedidas. O teste de fumaça verifica páginas que consultam o banco.
 
 ## CI
 Após os 321 testes JUnit, constrói a imagem e executa um contêiner com 512 MiB, PostgreSQL novo e separado do banco de testes, credenciais exclusivamente fictícias, perfil demo ativado pela configuração da imagem. Valida healthcheck, catálogo, checkout, Pix disponível, UID sem root e proteção administrativa. Registra estatísticas de memória no instante da verificação e remove o contêiner. Não repete JUnit dentro do Dockerfile. Não publica imagem em registry. A validação real de build/execução está pendente até a próxima execução do Actions.
