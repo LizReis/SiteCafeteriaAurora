@@ -17,3 +17,6 @@ Após os 321 testes JUnit, constrói a imagem e executa um contêiner com 512 Mi
 
 ## Próximo passo
 Após aprovação, configurar um projeto PostgreSQL no Neon e o serviço Docker no Render. Validar TLS, persistência, memória sob carga, navegação, proxies e limites do plano antes de vincular ao portfólio. O limite de memória de 512 MiB é uma simulação, não garantia de desempenho no Render.
+
+## Primeira execução e ajuste de prontidão
+[Execução 47239444505](https://github.com/LizReis/SiteCafeteriaAurora/actions/runs/47239444505): 321 testes aprovados; imagem construída; Spring iniciou em 7,48 s com demo + postgres, Flyway V1/V2 aplicadas, sem OOM. O smoke test terminou com código 1 sem indicar a asserção. Não foi possível determinar a asserção exata. Identificou-se risco de corrida entre disponibilidade HTTP e carga inicial (CommandLineRunner). /healthz passa a usar ReadinessState.ACCEPTING_TRAFFIC, respondendo 503 enquanto não pronto, sem consulta extra ao banco. O script registra cada verificação e mensagens de erro específicas, mantém todas as verificações e usa marcador estrutural da home independente de codificação. Validação pendente.

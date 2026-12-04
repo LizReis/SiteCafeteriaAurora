@@ -23,29 +23,43 @@ docker run -d --name "$name" --network host --memory 512m --memory-swap 512m \
   -e CAFE_DB_USER="$CAFE_SMOKE_DB_USER" -e CAFE_DB_PASSWORD="$CAFE_SMOKE_DB_PASSWORD" \
   -e CAFE_ADMIN_PASSWORD=senha-ficticia-ci-smoke-2026 "$image" >/dev/null
 
+fail() { echo "::error::$*" >&2; exit 1; }
+check_html() {
+  local path="$1" marker="$2" description="$3" file
+  file=$(mktemp)
+  if ! curl -fsS --max-time 20 "$base$path" -o "$file"; then
+    rm -f "$file"; fail "$description: falha HTTP em $path"
+  fi
+  if ! grep -Fq -- "$marker" "$file"; then
+    rm -f "$file"; fail "$description: marcador esperado ausente: $marker"
+  fi
+  rm -f "$file"
+  echo "OK: $description"
+}
 ready=false
+echo "Aguardando prontidão do Spring, incluindo carga inicial..."
 for i in $(seq 1 90); do
-  if curl -fsS --max-time 3 "$base/healthz" | grep -q '"status":"UP"'; then
+  if body=$(curl -fs --max-time 3 "$base/healthz") && [[ "$body" == *'"status":"UP"'* ]]; then
     ready=true; break
   fi
   if [[ "$(docker inspect --format '{{.State.Running}}' "$name")" != true ]]; then
-    echo "Contêiner terminou antes de ficar disponível"; exit 1
+    fail "Contêiner terminou antes de ficar disponível"
   fi
   sleep 1
 done
-[[ "$ready" == true ]]
-[[ "$(docker exec "$name" id -u)" == 10001 ]]
-# O healthcheck não consulta o banco: estas páginas verificam também acesso real ao PostgreSQL.
-curl -fsS --max-time 20 "$base/" -o /tmp/aurora-home-smoke.html
-grep -q 'Café Aurora' /tmp/aurora-home-smoke.html
-curl -fsS --max-time 20 "$base/cardapio-cafe" -o /tmp/aurora-cardapio-smoke.html
-grep -q 'data-product-id=' /tmp/aurora-cardapio-smoke.html
-curl -fsS --max-time 20 "$base/finalizar-pedido" -o /tmp/aurora-checkout-smoke.html
-grep -q 'cliente@example.invalid' /tmp/aurora-checkout-smoke.html
-grep -q 'Pix demonstrativo' /tmp/aurora-checkout-smoke.html
+[[ "$ready" == true ]] || fail "Prazo de prontidão excedido"
+echo "OK: healthz"
+[[ "$(docker exec "$name" id -u)" == 10001 ]] || fail "UID de execução diferente de 10001"
+echo "OK: usuário sem root"
+check_html "/" 'id="logo-aurora"' "Página inicial"
+check_html "/cardapio-cafe" 'data-product-id=' "Catálogo inicial renderizado"
+check_html "/finalizar-pedido" 'cliente@example.invalid' "Checkout com dados fictícios"
+check_html "/finalizar-pedido" 'Pix demonstrativo' "Pix disponível"
 status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$base/admin")
-[[ "$status" == 302 || "$status" == 303 ]]
+[[ "$status" == 302 || "$status" == 303 ]] || fail "Área administrativa: HTTP $status, esperado redirecionamento"
+echo "OK: área administrativa protegida"
 status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$base/api/admin/produtos")
-[[ "$status" == 401 ]]
+[[ "$status" == 401 ]] || fail "API administrativa: HTTP $status, esperado 401"
+echo "OK: API administrativa protegida"
 echo "Docker demo: inicialização, catálogo, checkout, Pix, usuário sem root e proteção administrativa aprovados."
 docker stats --no-stream "$name"
