@@ -74,3 +74,13 @@ jobs:
           path: target/surefire-reports/
           if-no-files-found: warn
           retention-days: 7
+      - name: Construir imagem Docker da publicação
+        run: docker build -t cafe-aurora:ci .
+      - name: Validar inicialização da imagem com PostgreSQL novo e 512 MiB
+        env:
+          CAFE_SMOKE_DB_URL: jdbc:postgresql://127.0.0.1:5432/aurora_smoke
+          CAFE_SMOKE_DB_USER: aurora_test
+          CAFE_SMOKE_DB_PASSWORD: aurora_test_ci
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U aurora_test -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE aurora_smoke;'
+          bash scripts/test-docker-demo.sh

@@ -1,0 +1,19 @@
+# Envia ao build somente arquivos necessários para compilar a aplicação.
+**
+!pom.xml
+!mvnw
+!.mvn/
+!.mvn/**
+!src/
+!src/main/
+!src/main/**
+!Dockerfile
+!.dockerignore
+# Defesa adicional para arquivos locais e segredos, inclusive dentro do código.
+**/.env
+**/.env.*
+**/*.mv.db
+**/*.trace.db
+**/*.log
+**/*.pem
+**/*.key
