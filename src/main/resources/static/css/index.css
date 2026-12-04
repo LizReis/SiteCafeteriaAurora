@@ -938,7 +938,24 @@
 
     .about-title {
         font-size: 40px;
-        margin-bottom: 40px;
+        margin-bottom: 8px;
+    }
+
+    /* A linha permanece abaixo do título, sem a margem negativa do desktop. */
+    .about-section .about-line,
+    .reviews-section .about-line {
+        margin-top: 0;
+        margin-bottom: 32px;
+        opacity: 0;
+        transform: translateY(50px);
+        transition: opacity 1.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+            transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .about-title.revelado + .about-line,
+    .reviews-title.revelado + .about-line {
+        opacity: 1;
+        transform: translateY(0);
     }
 
 
@@ -965,7 +982,7 @@
 
     .reviews-title {
         font-size: 40px;
-        margin-bottom: 40px;
+        margin-bottom: 8px;
     }
 
     .carousel-wrapper {
@@ -996,9 +1013,6 @@
         font-size: 50px;
     }
 
-    .about-line{
-        margin-top: -15px;
-    }
 }
 
 
@@ -1147,4 +1161,19 @@
 .carousel-dots.revelado {
     transition-delay: 0.4s;
     /* Bolinhas surgem por último */
+}
+/* A linha acompanha o título sem animação quando solicitada pelo usuário. */
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+    .about-section .about-line,
+    .reviews-section .about-line {
+        transition: none;
+        transform: none;
+        opacity: 1;
+    }
+    .about-title,
+    .reviews-title {
+        transition: none;
+        transform: none;
+        opacity: 1;
+    }
 }

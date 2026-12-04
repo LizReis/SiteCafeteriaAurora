@@ -208,9 +208,10 @@
 }
 
 .confirmed-demo-note {
-    font: 400 10px/1.5 var(--fontMotserrat);
-    color: #84765e;
+    font: 400 14px/1.55 var(--fontMotserrat);
+    color: #b6a58a;
     margin-top: 10px;
+    overflow-wrap: anywhere;
 }
 
 .status-demo-controls {
