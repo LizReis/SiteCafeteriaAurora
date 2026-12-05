@@ -302,7 +302,8 @@ class PostgresIntegracaoTests {
         jdbc.update("update pedidos set criado_em=? where id=?",ts,id);
         jdbc.update("update historico_status_pedido set alterado_em=? where pedido_id=?",ts,id);
         jdbc.update("update evento_financeiro set ocorrido_em=? where pedido_id=?",ts,id);
-        jdbc.update("update cobranca_pix set criado_em=?, confirmado_em=case when confirmado_em is null then null else ? end where pedido_id=?",ts,ts,id);
+        jdbc.update("update cobranca_pix set criado_em=? where pedido_id=?",ts,id);
+        jdbc.update("update cobranca_pix set confirmado_em=? where pedido_id=? and confirmado_em is not null",ts,id);
     }
 
     private Long avaliarRetencao(PedidoResponse pedido) {
