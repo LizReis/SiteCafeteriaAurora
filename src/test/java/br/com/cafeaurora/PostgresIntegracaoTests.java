@@ -201,4 +201,88 @@ class PostgresIntegracaoTests {
         avaliacoes.registrar(req,null);
         assertTrue(avaliacaoRepo.existsByPedidoId(pedido.id()));
     }
+
+    @Autowired ExclusaoPedidoDemo exclusaoPedidoDemo;
+
+    @Test void exclusaoDemoRemoveDependenciasELargeObjectAtomicamente() throws Exception {
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(), 1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA, itens));
+        var pedido = pedidos.criar(new PedidoRequest("Cliente fictício","11999999999","demo@example.com",
+            TipoAtendimento.RETIRADA,FormaPagamento.PIX,null,null,itens,cotacao.cotacao()),UUID.randomUUID().toString());
+        pagamentos.reconciliar(pedido.id());
+        admin.atualizarStatus(pedido.id(),StatusPedido.EM_PREPARO);
+        admin.atualizarStatus(pedido.id(),StatusPedido.PRONTO);
+        admin.atualizarStatus(pedido.id(),StatusPedido.CONCLUIDO);
+
+        var bytes = new ByteArrayOutputStream();
+        assertTrue(ImageIO.write(new BufferedImage(4,4,BufferedImage.TYPE_INT_RGB),"png",bytes));
+        avaliacoes.registrar(new AvaliacaoRequest(pedido.referencia(),"Autor fictício",5,
+            "Avaliação para teste de exclusão",true),
+            new MockMultipartFile("foto","teste.png","image/png",bytes.toByteArray()));
+        Long avaliacaoId = jdbc.queryForObject("select id from avaliacoes where pedido_id=?",Long.class,pedido.id());
+        avaliacoes.moderar(avaliacaoId,StatusModeracao.APROVADA);
+        Long oid = jdbc.queryForObject("select conteudo::bigint from avaliacoes_fotos where avaliacao_id=?",
+            Long.class,avaliacaoId);
+        assertEquals(1L, jdbc.queryForObject("select count(*) from pg_largeobject_metadata where oid::bigint=?",
+            Long.class,oid));
+
+        // Outro pedido e o catálogo devem permanecer intactos.
+        var outraCotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA,itens));
+        var outro = pedidos.criar(new PedidoRequest("Cliente fictício","11999999999","demo@example.com",
+            TipoAtendimento.RETIRADA,FormaPagamento.DINHEIRO,null,null,itens,outraCotacao.cotacao()),UUID.randomUUID().toString());
+        long totalCategorias = categorias.count(), totalProdutos = produtos.count();
+        var tabelas = List.of("itens_pedido","historico_status_pedido","cobranca_pix","evento_financeiro","avaliacoes");
+        var contagens = new java.util.LinkedHashMap<String,Long>();
+        for (String tabela : tabelas) {
+            long quantidade = jdbc.queryForObject("select count(*) from "+tabela+" where pedido_id=?",Long.class,pedido.id());
+            assertTrue(quantidade>0,tabela);
+            contagens.put(tabela,quantidade);
+        }
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+
+        // Sem transação explícita, a operação deve ser recusada.
+        assertThrows(org.springframework.transaction.IllegalTransactionStateException.class,
+            () -> exclusaoPedidoDemo.excluir(pedido.id()));
+
+        // Rollback deve restaurar inclusive o Large Object removido.
+        tx.executeWithoutResult(status -> {
+            assertTrue(exclusaoPedidoDemo.excluir(pedido.id()));
+            assertEquals(0L,jdbc.queryForObject("select count(*) from pg_largeobject_metadata where oid::bigint=?",
+                Long.class,oid));
+            status.setRollbackOnly();
+        });
+        assertTrue(pedidoRepo.existsById(pedido.id()));
+        for (var entrada : contagens.entrySet())
+            assertEquals(entrada.getValue(),jdbc.queryForObject("select count(*) from "+entrada.getKey()+" where pedido_id=?",
+                Long.class,pedido.id()),entrada.getKey());
+        assertTrue(avaliacoes.foto(avaliacaoId,false).conteudo().length>0);
+        assertEquals(1L,jdbc.queryForObject("select count(*) from pg_largeobject_metadata where oid::bigint=?",
+            Long.class,oid));
+
+        tx.executeWithoutResult(status -> assertTrue(exclusaoPedidoDemo.excluir(pedido.id())));
+        assertFalse(pedidoRepo.existsById(pedido.id()));
+        for (String tabela : tabelas)
+            assertEquals(0L,jdbc.queryForObject("select count(*) from "+tabela+" where pedido_id=?",Long.class,pedido.id()),tabela);
+        assertEquals(0L,jdbc.queryForObject("select count(*) from avaliacoes_fotos where avaliacao_id=?",Long.class,avaliacaoId));
+        assertEquals(0L,jdbc.queryForObject("select count(*) from pg_largeobject_metadata where oid::bigint=?",Long.class,oid));
+        assertTrue(pedidoRepo.existsById(outro.id()));
+        assertEquals(outro.id(),pedidos.consultar(outro.referencia()).id());
+        assertEquals(totalCategorias,categorias.count());
+        assertEquals(totalProdutos,produtos.count());
+        assertTrue(produtos.existsById(produto.getId()));
+        tx.executeWithoutResult(status -> assertFalse(exclusaoPedidoDemo.excluir(pedido.id())));
+    }
+
+    @Test void exclusaoDemoSemFotoESemAvaliacao() {
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(),1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA,itens));
+        var pedido = pedidos.criar(new PedidoRequest("Cliente fictício","11999999999","demo@example.com",
+            TipoAtendimento.RETIRADA,FormaPagamento.DINHEIRO,null,null,itens,cotacao.cotacao()),UUID.randomUUID().toString());
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        tx.executeWithoutResult(status -> assertTrue(exclusaoPedidoDemo.excluir(pedido.id())));
+        assertFalse(pedidoRepo.existsById(pedido.id()));
+        assertTrue(produtos.existsById(produto.getId()));
+    }
 }
