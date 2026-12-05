@@ -503,4 +503,158 @@ class PostgresIntegracaoTests {
             .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(checkout.contains("Os registros demonstrativos são temporários."));
     }
+
+    @Test void aprovacoesConcorrentesMantemRankingExato() throws Exception {
+        var ids=new java.util.ArrayList<Long>();
+        var avaliacoesIds=new java.util.ArrayList<Long>();
+        var base=java.time.Instant.now().plusSeconds(1800).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(3);
+        try {
+            for(int i=0;i<12;i++) {
+                var pedido=pedidoRetencao(FormaPagamento.DINHEIRO);
+                ids.add(pedido.id());
+                Long id=avaliarRetencao(pedido);
+                avaliacoesIds.add(id);
+                jdbc.update("update avaliacoes set criada_em=? where id=?",java.sql.Timestamp.from(base.plusSeconds(i)),id);
+                if(i<9) avaliacoes.moderar(id,StatusModeracao.APROVADA);
+            }
+            var prontas=new java.util.concurrent.CountDownLatch(3);
+            var inicio=new java.util.concurrent.CountDownLatch(1);
+            var futuros=new java.util.ArrayList<java.util.concurrent.Future<Void>>();
+            for(Long id:avaliacoesIds.subList(9,12)) {
+                futuros.add(pool.submit(() -> {
+                    prontas.countDown();
+                    if(!inicio.await(10,java.util.concurrent.TimeUnit.SECONDS))
+                        throw new IllegalStateException("Barreira de aprovação não liberada");
+                    avaliacoes.moderar(id,StatusModeracao.APROVADA);
+                    return null;
+                }));
+            }
+            try {
+                assertTrue(prontas.await(10,java.util.concurrent.TimeUnit.SECONDS));
+            } finally { inicio.countDown(); }
+            for(var futuro:futuros) futuro.get(30,java.util.concurrent.TimeUnit.SECONDS);
+            var esperadas=new java.util.ArrayList<>(avaliacoesIds.subList(2,12));
+            java.util.Collections.reverse(esperadas);
+            assertEquals(esperadas,avaliacoes.publicas().stream().map(AvaliacaoPublica::id).toList());
+            assertEquals(10L,jdbc.queryForObject("select count(*) from avaliacoes where status_moderacao='APROVADA'",Long.class));
+            assertFalse(pedidoRepo.existsById(ids.get(0)));
+            assertFalse(pedidoRepo.existsById(ids.get(1)));
+            for(Long id:ids.subList(2,12)) assertTrue(pedidoRepo.existsById(id));
+
+            // Uma aprovação tardia de avaliação mais antiga que todas as dez
+            // não deve expulsar uma das mais recentes.
+            var antigo=pedidoRetencao(FormaPagamento.DINHEIRO);
+            ids.add(antigo.id());
+            Long antigoId=avaliarRetencao(antigo);
+            jdbc.update("update avaliacoes set criada_em=? where id=?",java.sql.Timestamp.from(base.minusSeconds(1)),antigoId);
+            avaliacoes.moderar(antigoId,StatusModeracao.APROVADA);
+            assertFalse(pedidoRepo.existsById(antigo.id()));
+            assertEquals(esperadas,avaliacoes.publicas().stream().map(AvaliacaoPublica::id).toList());
+        } finally {
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(35,java.util.concurrent.TimeUnit.SECONDS));
+            removerFixturesRanking(ids);
+        }
+    }
+
+    private void aguardarLimpezaBloqueada() {
+        // Observa a espera real no PostgreSQL, sem supor que uma pausa fixa
+        // seja suficiente para a outra thread chegar ao lock.
+        long fim=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(8);
+        while(System.nanoTime()<fim) {
+            var esperando=jdbc.queryForObject("""
+                select count(*) from pg_locks
+                where locktype='advisory' and database=(select oid from pg_database where datname=current_database())
+                and classid=817204 and objid=3 and objsubid=2 and not granted
+                """,Long.class);
+            if(esperando!=null && esperando>0) return;
+            try { Thread.sleep(25); }
+            catch(InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Teste interrompido",ex);
+            }
+        }
+        fail("A limpeza não chegou ao lock compartilhado de retenção");
+    }
+
+    @Test void limpezaRevalidaAvaliacaoAprovadaEnquantoAguardavaLock() throws Exception {
+        var pedido=pedidoRetencao(FormaPagamento.DINHEIRO);
+        Long id=avaliarRetencao(pedido);
+        var agora=java.time.Instant.now();
+        var dataAntiga=agora.minus(8,java.time.temporal.ChronoUnit.DAYS);
+        envelhecerPedido(pedido.id(),dataAntiga);
+        jdbc.update("update avaliacoes set criada_em=? where id=?",java.sql.Timestamp.from(dataAntiga),id);
+        // As fixtures de ranking são removidas ao terminar cada teste.
+        // Garante que esta aprovação não seja excedente no cenário isolado.
+        var pool=java.util.concurrent.Executors.newSingleThreadExecutor();
+        var tx=new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        try {
+            var futuro=tx.execute(s -> {
+                retencaoDemo.bloquearModeracao(id);
+                var tarefa=pool.submit(() -> retencaoDemo.limparLote(agora));
+                aguardarLimpezaBloqueada();
+                avaliacoes.moderar(id,StatusModeracao.APROVADA);
+                return tarefa;
+            });
+            assertNotNull(futuro);
+            assertEquals(0,futuro.get(30,java.util.concurrent.TimeUnit.SECONDS).falhas());
+            assertTrue(pedidoRepo.existsById(pedido.id()));
+            assertEquals(StatusModeracao.APROVADA,avaliacaoRepo.findById(id).orElseThrow().getStatusModeracao());
+        } finally {
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(35,java.util.concurrent.TimeUnit.SECONDS));
+            removerFixturesRanking(List.of(pedido.id()));
+        }
+    }
+
+    @Test void limpezaRevalidaAtividadeDoPedidoEnquantoAguardavaLock() throws Exception {
+        var pedido=pedidoRetencao(FormaPagamento.DINHEIRO);
+        var agora=java.time.Instant.now();
+        envelhecerPedido(pedido.id(),agora.minus(8,java.time.temporal.ChronoUnit.DAYS));
+        var pool=java.util.concurrent.Executors.newSingleThreadExecutor();
+        var tx=new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        try {
+            var futuro=tx.execute(s -> {
+                jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) con -> {
+                    try(var stmt=con.prepareStatement("select pg_advisory_xact_lock(817204,3)")) {
+                        stmt.execute();
+                    }
+                    return null;
+                });
+                var tarefa=pool.submit(() -> retencaoDemo.limparLote(agora));
+                aguardarLimpezaBloqueada();
+                admin.atualizarStatus(pedido.id(),StatusPedido.EM_PREPARO);
+                return tarefa;
+            });
+            assertNotNull(futuro);
+            assertEquals(0,futuro.get(30,java.util.concurrent.TimeUnit.SECONDS).falhas());
+            assertEquals(StatusPedido.EM_PREPARO,pedidos.consultar(pedido.referencia()).status());
+        } finally {
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(35,java.util.concurrent.TimeUnit.SECONDS));
+            removerFixturesRanking(List.of(pedido.id()));
+        }
+    }
+
+    @Test void agendadorExecutaManutencaoERetomaAposReinicio() {
+        var ids=new java.util.ArrayList<Long>();
+        try {
+            var primeiro=pedidoRetencao(FormaPagamento.DINHEIRO);
+            ids.add(primeiro.id());
+            envelhecerPedido(primeiro.id(),java.time.Instant.now().minus(8,java.time.temporal.ChronoUnit.DAYS));
+            var agendador=new RetencaoPedidosAgendador(retencaoDemo);
+            agendador.verificar();
+            assertFalse(pedidoRepo.existsById(primeiro.id()));
+            var segundo=pedidoRetencao(FormaPagamento.DINHEIRO);
+            ids.add(segundo.id());
+            envelhecerPedido(segundo.id(),java.time.Instant.now().minus(8,java.time.temporal.ChronoUnit.DAYS));
+            agendador.verificar();
+            assertTrue(pedidoRepo.existsById(segundo.id()));
+            new RetencaoPedidosAgendador(retencaoDemo).verificar();
+            assertFalse(pedidoRepo.existsById(segundo.id()));
+        } finally {
+            removerFixturesRanking(ids);
+        }
+    }
 }
