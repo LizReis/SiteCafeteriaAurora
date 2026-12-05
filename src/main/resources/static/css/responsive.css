@@ -242,7 +242,13 @@
   .menu-item-row .btn-add { max-width: 100%; }
   .menu-banner-img { height: 220px; border-radius: 18px; }
 
-  .cafe-menu-inner, .drink-content, .food-content { width: 92%; }
+  /* Mesma margem lateral de 5% da Localização; prevalece sobre width:auto do style.css. */
+  .cafe-menu-page .cafe-menu-inner,
+  .drink-page .drink-content,
+  .food-page .food-content {
+    width: 90%;
+    margin-inline: auto;
+  }
   .cafe-menu-intro, .drink-intro, .food-intro {
     flex-direction: column; align-items: flex-start; gap: 14px;
     margin-top: 36px; margin-bottom: 26px;

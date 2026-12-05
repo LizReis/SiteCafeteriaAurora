@@ -126,7 +126,7 @@
           th:href="@{/css/{file}(file=${pageStylesheet},v=${pageStylesheet == 'pedido-confirmado.css' ? '20261204-legibilidade' : (pageStylesheet == 'index.css' ? '20261204-retencao' : '20261201-menu5')})}">
     <script src="/js/mobile-menu.js" th:src="@{/js/mobile-menu.js(v=20261113)}" defer></script>
     <!-- Regras responsivas após o CSS local, sem sobrescrever o layout desktop. -->
-    <link rel="stylesheet" href="/css/responsive.css" th:href="@{/css/responsive.css(v=20261113)}">
+    <link rel="stylesheet" href="/css/responsive.css" th:href="@{/css/responsive.css(v='20261205-margens-mobile')}">
 </head>
 <body>
 <th:block th:fragment="siteHeader">
