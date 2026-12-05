@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class RetencaoPedidosDemo {
     private static final Logger LOG = LoggerFactory.getLogger(RetencaoPedidosDemo.class);
     private static final int LOTE = 25;
+    public static final int MAX_AVALIACOES_APROVADAS = 10;
     private static final String ELEGIVEL = """
         ((a.id is null and greatest(p.criado_em,
             (select max(h.alterado_em) from historico_status_pedido h where h.pedido_id=p.id),
@@ -89,6 +90,43 @@ public class RetencaoPedidosDemo {
         var ids=jdbc.queryForList("select pedido_id from avaliacoes where id=?",Long.class,avaliacaoId);
         if (ids.isEmpty() || !bloquearPedido(ids.getFirst()))
             throw new br.com.cafeaurora.exception.RecursoNaoEncontradoException("Recurso não encontrado");
+    }
+
+    /**
+     * A aprovação já deve estar sincronizada com o banco (flush JPA).
+     * O ranking e as exclusões fazem parte da mesma transação da moderação.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public int limitarAprovadas() {
+        bloquearRetencao();
+        return removerExcedentes(Integer.MAX_VALUE).removidos();
+    }
+
+    /** Recuperação de excedentes legados em lotes pequenos na manutenção. */
+    public Resultado limparExcedentesLote() {
+        return transacao.execute(tx -> {
+            bloquearRetencao();
+            return removerExcedentes(LOTE);
+        });
+    }
+
+    private Resultado removerExcedentes(int maximo) {
+        // Sob o mesmo lock global das aprovações, a posição no ranking é estável.
+        // Pendentes e rejeitadas jamais participam desta seleção.
+        var ids=jdbc.queryForList("""
+            select pedido_id from avaliacoes
+            where status_moderacao='APROVADA'
+            order by criada_em desc, id desc
+            offset ? limit ?
+            """,Long.class,MAX_AVALIACOES_APROVADAS,
+                maximo==Integer.MAX_VALUE ? maximo : maximo+1);
+        int removidos=0;
+        for (Long id : ids.stream().limit(maximo).toList()) {
+            if (!exclusao.excluir(id))
+                throw new IllegalStateException("Pedido de avaliação excedente não encontrado");
+            removidos++;
+        }
+        return new Resultado(removidos,0,ids.size()>maximo);
     }
 
     private void bloquearRetencao() {

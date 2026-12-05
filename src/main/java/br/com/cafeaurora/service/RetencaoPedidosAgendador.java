@@ -29,10 +29,11 @@ public class RetencaoPedidosAgendador {
         var agora=Instant.now();
         if (agora.isBefore(proxima)) return;
         try {
+            var excedentes=retencao.limparExcedentesLote();
             var resultado=retencao.limparLote(agora);
-            LOG.info("Retenção demonstrativa: {} pedidos removidos, {} falhas",
-                resultado.removidos(),resultado.falhas());
-            if (!resultado.maisCandidatos())
+            LOG.info("Retenção demonstrativa: {} pedidos vencidos, {} avaliações excedentes removidas, {} falhas",
+                resultado.removidos(),excedentes.removidos(),resultado.falhas());
+            if (!resultado.maisCandidatos() && !excedentes.maisCandidatos())
                 proxima=Instant.now().plus(1,ChronoUnit.DAYS);
         } catch (RuntimeException ex) {
             LOG.warn("Manutenção demonstrativa indisponível; nova tentativa no próximo intervalo ({})",

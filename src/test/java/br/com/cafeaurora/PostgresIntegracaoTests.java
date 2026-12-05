@@ -378,4 +378,108 @@ class PostgresIntegracaoTests {
         assertTrue(pedidoRepo.existsById(pendenteRecente.id()));
         assertEquals(0,retencaoDemo.limparLote(agora).removidos());
     }
+
+    private Long avaliarComFotoRetencao(PedidoResponse pedido) throws Exception {
+        admin.atualizarStatus(pedido.id(),StatusPedido.EM_PREPARO);
+        admin.atualizarStatus(pedido.id(),StatusPedido.PRONTO);
+        pagamentos.confirmarPresencial(pedido.id(),"teste");
+        admin.atualizarStatus(pedido.id(),StatusPedido.CONCLUIDO);
+        var bytes=new ByteArrayOutputStream();
+        assertTrue(ImageIO.write(new BufferedImage(4,4,BufferedImage.TYPE_INT_RGB),"png",bytes));
+        avaliacoes.registrar(new AvaliacaoRequest(pedido.referencia(),"Autor fictício",5,
+            "Avaliação com foto para ranking",true),
+            new MockMultipartFile("foto","teste.png","image/png",bytes.toByteArray()));
+        return jdbc.queryForObject("select id from avaliacoes where pedido_id=?",Long.class,pedido.id());
+    }
+
+    private void removerFixturesRanking(List<Long> ids) {
+        var tx=new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        for (Long id : ids)
+            tx.executeWithoutResult(s -> exclusaoPedidoDemo.excluir(id));
+    }
+
+    @Test void rankingDemoPreservaDezMaisRecentesETrocaSomenteNaAprovacao() throws Exception {
+        var ids=new java.util.ArrayList<Long>();
+        var avaliacoesIds=new java.util.ArrayList<Long>();
+        var base=java.time.Instant.now().plusSeconds(600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        try {
+            // Datas iguais testam desempate por ID; demais dados da suíte são anteriores.
+            var ts=java.sql.Timestamp.from(base);
+            for(int i=0;i<10;i++) {
+                var pedido=pedidoRetencao(FormaPagamento.DINHEIRO);
+                ids.add(pedido.id());
+                Long id=i==0 ? avaliarComFotoRetencao(pedido) : avaliarRetencao(pedido);
+                avaliacoesIds.add(id);
+                jdbc.update("update avaliacoes set criada_em=? where id=?",ts,id);
+                avaliacoes.moderar(id,StatusModeracao.APROVADA);
+            }
+            var ordem=new java.util.ArrayList<>(avaliacoesIds);
+            java.util.Collections.reverse(ordem);
+            assertEquals(ordem,avaliacoes.publicas().stream().map(AvaliacaoPublica::id).toList());
+            Long fotoOid=jdbc.queryForObject("select conteudo::bigint from avaliacoes_fotos where avaliacao_id=?",
+                Long.class,avaliacoesIds.getFirst());
+            var novo=pedidoRetencao(FormaPagamento.DINHEIRO);
+            ids.add(novo.id());
+            Long novoId=avaliarRetencao(novo);
+            jdbc.update("update avaliacoes set criada_em=? where id=?",ts,novoId);
+            assertEquals(ordem,avaliacoes.publicas().stream().map(AvaliacaoPublica::id).toList());
+            avaliacoes.moderar(novoId,StatusModeracao.REJEITADA);
+            assertTrue(pedidoRepo.existsById(ids.getFirst()));
+            assertEquals(ordem,avaliacoes.publicas().stream().map(AvaliacaoPublica::id).toList());
+
+            // Aprovação seguida de rollback deve preservar inclusive o objeto da foto antiga.
+            var tx=new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+            tx.executeWithoutResult(s -> {
+                avaliacoes.moderar(novoId,StatusModeracao.APROVADA);
+                assertEquals(0L,jdbc.queryForObject("select count(*) from pedidos where id=?",Long.class,ids.getFirst()));
+                s.setRollbackOnly();
+            });
+            assertTrue(pedidoRepo.existsById(ids.getFirst()));
+            assertTrue(avaliacoes.foto(avaliacoesIds.getFirst(),false).conteudo().length>0);
+            assertEquals(ordem,avaliacoes.publicas().stream().map(AvaliacaoPublica::id).toList());
+
+            avaliacoes.moderar(novoId,StatusModeracao.APROVADA);
+            ordem.removeLast();
+            ordem.addFirst(novoId);
+            assertEquals(ordem,avaliacoes.publicas().stream().map(AvaliacaoPublica::id).toList());
+            assertFalse(pedidoRepo.existsById(ids.getFirst()));
+            assertFalse(avaliacaoRepo.existsById(avaliacoesIds.getFirst()));
+            assertEquals(0L,jdbc.queryForObject("select count(*) from pg_largeobject_metadata where oid::bigint=?",Long.class,fotoOid));
+            assertEquals(10L,jdbc.queryForObject("select count(*) from avaliacoes where status_moderacao='APROVADA'",Long.class));
+            for(Long id:ids.subList(1,ids.size())) assertTrue(pedidoRepo.existsById(id));
+        } finally {
+            removerFixturesRanking(ids);
+        }
+    }
+
+    @Test void rankingDemoRecuperaExcedentesLegadosSemRemoverPendentes() {
+        var ids=new java.util.ArrayList<Long>();
+        var aprovadas=new java.util.ArrayList<Long>();
+        var base=java.time.Instant.now().plusSeconds(1200).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        try {
+            for(int i=0;i<12;i++) {
+                var pedido=pedidoRetencao(FormaPagamento.DINHEIRO);
+                ids.add(pedido.id());
+                Long id=avaliarRetencao(pedido);
+                aprovadas.add(id);
+                // Simula dados anteriores à política, sem passar pela nova moderação.
+                jdbc.update("update avaliacoes set status_moderacao='APROVADA', criada_em=?, moderada_em=? where id=?",
+                    java.sql.Timestamp.from(base.plusSeconds(i)),java.sql.Timestamp.from(base.plusSeconds(i)),id);
+            }
+            var pendente=pedidoRetencao(FormaPagamento.DINHEIRO);
+            ids.add(pendente.id());
+            Long pendenteId=avaliarRetencao(pendente);
+            assertTrue(retencaoDemo.limparExcedentesLote().removidos()>=2);
+            assertFalse(pedidoRepo.existsById(ids.get(0)));
+            assertFalse(pedidoRepo.existsById(ids.get(1)));
+            assertTrue(pedidoRepo.existsById(pendente.id()));
+            assertTrue(avaliacaoRepo.existsById(pendenteId));
+            var esperadas=new java.util.ArrayList<>(aprovadas.subList(2,12));
+            java.util.Collections.reverse(esperadas);
+            assertEquals(esperadas,avaliacoes.publicas().stream().map(AvaliacaoPublica::id).toList());
+            assertEquals(0,retencaoDemo.limparExcedentesLote().removidos());
+        } finally {
+            removerFixturesRanking(ids);
+        }
+    }
 }
