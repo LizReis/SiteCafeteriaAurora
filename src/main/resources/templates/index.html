@@ -153,11 +153,11 @@
                 </svg></button>
 
             <p class="reviews-empty" th:if="${#lists.isEmpty(avaliacoes)}">As próximas boas histórias podem ser as suas. Avalie um pedido concluído!</p>
-            <div class="carousel-track" th:unless="${#lists.isEmpty(avaliacoes)}">
+            <div class="carousel-track" th:attr="data-demo=${demoPublica}" th:unless="${#lists.isEmpty(avaliacoes)}">
                 <div th:each="a, iter : ${avaliacoes}" class="polaroid-card"
-                     th:classappend="${iter.index == (#lists.size(avaliacoes) - (#lists.size(avaliacoes) % 2)) / 2 ? 'center-card' : 'side-card near'}"
+                     th:classappend="${iter.index == (#lists.size(avaliacoes) - (#lists.size(avaliacoes) % 2)) / 2 ? 'center-card' : (iter.index - (#lists.size(avaliacoes) - (#lists.size(avaliacoes) % 2)) / 2 > 2 or (#lists.size(avaliacoes) - (#lists.size(avaliacoes) % 2)) / 2 - iter.index > 2 ? 'side-card outside-window' : 'side-card near')}"
                      th:attr="data-review-index=${iter.index}">
-                    <img th:src="${a.imagem}" class="main-photo" alt="Imagem da avaliação"
+                    <img th:src="${a.imagem}" class="main-photo" alt="Imagem da avaliação" loading="lazy" decoding="async"
                          onerror="this.onerror=null;this.src='/img/produto-sem-imagem.svg'">
                     <div class="card-footer">
                         <img src="/img/logo.svg" class="avatar" alt="Café Aurora">
@@ -194,7 +194,7 @@
             else play();
         })();
     </script>
-    <script src="/js/scripts.js" th:src="@{/js/scripts.js(v=20261201-intro3)}"></script>
+    <script src="/js/scripts.js" th:src="@{/js/scripts.js(v='20261204-retencao')}"></script>
     <script src="/js/about-beans.js" th:src="@{/js/about-beans.js(v=20261201-intro3)}" defer></script>
     <script src="/js/footer.js" th:src="@{/js/footer.js(v=20261201-intro3)}" defer></script>
 </body>

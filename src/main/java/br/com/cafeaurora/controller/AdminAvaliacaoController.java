@@ -8,6 +8,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller @RequestMapping("/admin/avaliacoes")
 public class AdminAvaliacaoController {
     private final AvaliacaoService service;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.core.env.Environment ambiente;
+    @ModelAttribute("demoPublica")
+    public boolean demoPublica(){return ambiente.acceptsProfiles(org.springframework.core.env.Profiles.of("demo"));}
     public AdminAvaliacaoController(AvaliacaoService service){this.service=service;}
     @GetMapping
     public String listar(@RequestParam(required=false) StatusModeracao status,@RequestParam(defaultValue="0") int pagina,Model model) {

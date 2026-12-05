@@ -416,6 +416,13 @@ class PostgresIntegracaoTests {
             var ordem=new java.util.ArrayList<>(avaliacoesIds);
             java.util.Collections.reverse(ordem);
             assertEquals(ordem,avaliacoes.publicas().stream().map(AvaliacaoPublica::id).toList());
+            var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).build();
+            var home=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(10,home.split("class=\"polaroid-card",-1).length-1);
+            assertEquals(10,home.split("class=\"dot\"",-1).length-1);
+            assertTrue(home.contains("data-demo=\"true\""));
             Long fotoOid=jdbc.queryForObject("select conteudo::bigint from avaliacoes_fotos where avaliacao_id=?",
                 Long.class,avaliacoesIds.getFirst());
             var novo=pedidoRetencao(FormaPagamento.DINHEIRO);
@@ -481,5 +488,19 @@ class PostgresIntegracaoTests {
         } finally {
             removerFixturesRanking(ids);
         }
+    }
+
+    @Test void paginasDemoMostramAvisosDeRetencao() throws Exception {
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).build();
+        var confirmacao=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/pedido-confirmado"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+            .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(confirmacao.contains("id=\"retention-notice\""));
+        assertTrue(confirmacao.contains("10 avaliações aprovadas mais recentes"));
+        assertTrue(confirmacao.contains("data-demo=\"true\""));
+        var checkout=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/finalizar-pedido"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+            .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(checkout.contains("Os registros demonstrativos são temporários."));
     }
 }

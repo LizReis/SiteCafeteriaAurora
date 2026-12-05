@@ -1,8 +1,9 @@
-/* Consulta somente de leitura de um pedido registrado no H2. */
+/* Acompanhamento de pedidos registrados no ambiente atual. */
 (() => {
   'use strict';
   const root = document.querySelector('.order-confirmed');
   if (!root) return;
+  const demo=root.dataset.demo==='true';
   const STATUS = Object.freeze({
     RECEBIDO: {step:0,title:'Pedido recebido',description:'Recebemos o seu pedido e vamos começar o preparo.'},
     EM_PREPARO: {step:1,title:'Em preparo',description:'Nossa equipe já está preparando o seu pedido.'},
@@ -130,7 +131,7 @@
     if(details.hidden)details.hidden=false;
   }
   retry.addEventListener('click',async()=>{
-    if(retry.getAttribute('aria-disabled')!=='false')return;
+    if(permanent||retry.getAttribute('aria-disabled')!=='false')return;
     retrying=true;renderPayment(order);
     setText('pix-feedback','Solicitando cobrança demonstrativa…');
     try {
@@ -146,7 +147,7 @@
       if(inflight)await inflight;
       await load();
       retrying=false;
-      if(order)renderPayment(order);
+      if(order&&!permanent)renderPayment(order);
     }
   });
   const confirmDelivery=byId('confirm-delivery');
@@ -231,7 +232,19 @@
       }catch(error){
         if(disposed)return order;
         failures++;
-        warning.textContent=permanent?'Pedido não encontrado.':'Não foi possível atualizar o acompanhamento agora. Mostrando a última situação confirmada.';
+        warning.textContent=permanent?(demo?'Pedido não encontrado. O registro demonstrativo pode ter sido removido pela política de retenção.':'Pedido não encontrado.'):'Não foi possível atualizar o acompanhamento agora. Mostrando a última situação confirmada.';
+        if(permanent&&demo){
+          order=null;button.disabled=true;review.disabled=true;confirmDelivery.hidden=true;retry.hidden=true;
+          byId('payment-details').hidden=true;
+          byId('review-feedback').hidden=true;
+          byId('order-heading-title').textContent='Pedido indisponível';
+          byId('order-reference').textContent='Registro não disponível. Você pode realizar uma nova simulação.';
+          byId('current-status-description').textContent='Não foi possível localizar este pedido.';
+          root.querySelector('.tracking-steps').style.setProperty('--tracking-progress','0');
+          root.querySelectorAll('.tracking-step').forEach(el=>{el.classList.remove('is-done','is-current');el.removeAttribute('aria-current');});
+          document.dispatchEvent(new CustomEvent('cafeaurora:review-status',{detail:{status:'INDISPONIVEL',jaAvaliado:false}}));
+          if(layout.classList.contains('is-details'))document.dispatchEvent(new CustomEvent('cafeaurora:toggle-details'));
+        }
         warning.hidden=false;
         if(!order){byId('current-status-label').textContent='Consulta indisponível';}
         return order;
@@ -241,10 +254,10 @@
   }
   document.addEventListener('visibilitychange',()=>{
     clearTimer();
-    if(document.visibilityState==='visible'&&!terminal())load();
+    if(document.visibilityState==='visible'&&(demo||!terminal()))load();
   });
   window.addEventListener('pagehide',()=>{disposed=true;clearTimer();controller?.abort();});
-  window.addEventListener('pageshow',event=>{if(event.persisted){disposed=false;if(!terminal())load();}});
+  window.addEventListener('pageshow',event=>{if(event.persisted){disposed=false;if(demo||!terminal())load();}});
   window.CafeAuroraPedido=Object.freeze({getStatus:()=>order?.status || null,jaAvaliado:()=>Boolean(order?.jaAvaliado),refresh:load});
   const initialLoad = load();
   window.AuroraIntro?.waitFor(initialLoad);

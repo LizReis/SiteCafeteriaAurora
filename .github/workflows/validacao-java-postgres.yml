@@ -74,6 +74,8 @@ jobs:
           path: target/surefire-reports/
           if-no-files-found: warn
           retention-days: 7
+      - name: Validar navegação do carrossel de avaliações
+        run: node --test scripts/test-carrossel-retencao.cjs
       - name: Construir imagem Docker da publicação
         run: docker build -t cafe-aurora:ci .
       - name: Validar inicialização da imagem com PostgreSQL novo e 512 MiB
