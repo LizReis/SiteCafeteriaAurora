@@ -5,7 +5,7 @@
 
 <body class="order-confirmed-page">
   <header th:replace="~{fragments/layout :: siteHeader}"></header>
-  <main class="order-confirmed" id="pedido-confirmado">
+  <main class="order-confirmed" id="pedido-confirmado" th:attr="data-demo=${demoPublica}">
     <div class="confirmed-layout">
       <div class="confirmed-content">
         <div class="confirmed-heading">
@@ -63,6 +63,7 @@
             <p id="current-status-description">Aguarde a consulta ao servidor.</p>
           </div>
           <p id="order-reference" class="confirmed-demo-note" role="status">Consultando pedido registrado…</p>
+          <p class="confirmed-demo-note" id="retention-notice" th:if="${demoPublica}">Pedidos demonstrativos sem avaliação são removidos após 7 dias da última atividade. Pedidos com avaliação seguem os prazos de moderação e a rotatividade das 10 avaliações aprovadas mais recentes.</p>
           <section aria-label="Pagamento" id="payment-details" hidden>
             <p id="order-payment" class="confirmed-demo-note" role="status"></p>
             <p id="order-pix" class="confirmed-demo-note"></p>
@@ -195,7 +196,7 @@
               </button>
             </div>
             <p class="review-demo-note" th:unless="${demoPublica}">Seu nome de exibição, comentário e foto poderão ser publicados somente após aprovação.</p>
-            <p class="review-demo-note" th:if="${demoPublica}">Use um nome fictício e não inclua dados pessoais no comentário ou na foto. A avaliação somente será publicada após aprovação.</p>
+            <p class="review-demo-note" th:if="${demoPublica}">Use um nome fictício e não inclua dados pessoais no comentário ou na foto. A publicação depende de aprovação. Avaliações pendentes são removidas após 7 dias do envio, rejeitadas após 7 dias da rejeição, e apenas as 10 aprovadas mais recentes são mantidas com seus pedidos e fotos.</p>
           </form>
         </section>
         <section id="confirmed-review-thanks" class="confirmed-review-thanks" aria-labelledby="review-thanks-title"
@@ -210,7 +211,7 @@
     </div>
   </main>
   <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
-  <script src="/js/pedido-confirmado.js" th:src="@{/js/pedido-confirmado.js(v='20261201-intro')}" defer></script>
+  <script src="/js/pedido-confirmado.js" th:src="@{/js/pedido-confirmado.js(v='20261204-retencao')}" defer></script>
   <script src="/js/pedido-avaliacao.js" th:src="@{/js/pedido-avaliacao.js(v='20261203-review-6')}" defer></script>
   <script src="/js/footer.js" th:src="@{/js/footer.js(v=20261201-intro3)}" defer></script>
 </body>

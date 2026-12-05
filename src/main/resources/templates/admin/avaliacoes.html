@@ -30,7 +30,7 @@
         </form>
     </header>
     <main class="orders-main">
-        <section class="orders-intro"><h1>Avaliações</h1><p>Revise o conteúdo antes de publicar.</p></section>
+        <section class="orders-intro"><h1>Avaliações</h1><p>Revise o conteúdo antes de publicar.</p><p th:if="${demoPublica}">Na demonstração, são mantidas as 10 avaliações aprovadas mais recentes. Aprovar uma avaliação pode excluir automaticamente a excedente mais antiga e seu pedido. Pendentes e rejeitadas vencem após 7 dias, conforme a política de retenção.</p></section>
         <p role="status" class="admin-alert success" th:if="${sucesso}" th:text="${sucesso}"></p>
         <section class="orders-filter-section">
             <form method="get" th:action="@{/admin/avaliacoes}" class="orders-filter-form">

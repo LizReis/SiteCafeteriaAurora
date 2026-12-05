@@ -25,6 +25,8 @@ public class AvaliacaoService {
     private final TransactionTemplate transacao;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     private CapacidadeDemo capacidadeDemo;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private RetencaoPedidosDemo retencaoDemo;
     public AvaliacaoService(AvaliacaoRepository avaliacoes,AvaliacaoFotoRepository fotos,PedidoRepository pedidos,
         Validator validator,FotoAvaliacaoService imagens,PlatformTransactionManager manager) {
         this.avaliacoes=avaliacoes;this.fotos=fotos;this.pedidos=pedidos;this.validator=validator;this.imagens=imagens;
@@ -60,9 +62,10 @@ public class AvaliacaoService {
         if(status!=StatusPedido.CONCLUIDO)throw new RegraNegocioException("Somente pedidos concluídos podem ser avaliados");
         if(jaAvaliado)throw new RegraNegocioException("A avaliação deste pedido já foi registrada");
     }
-    @Transactional(readOnly=true)
+    @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public List<AvaliacaoPublica> publicas() {
-        return avaliacoes.findByStatusModeracao(StatusModeracao.APROVADA,pagina(0,5)).stream().map(a->{
+        int limite=retencaoDemo==null ? 5 : RetencaoPedidosDemo.MAX_AVALIACOES_APROVADAS;
+        return avaliacoes.findByStatusModeracao(StatusModeracao.APROVADA,pagina(0,limite)).stream().map(a->{
             String imagem=fotos.existsByAvaliacaoId(a.getId())?"/api/avaliacoes/"+a.getId()+"/foto":
                 a.getPedido().getItens().stream().map(i->CardapioProduto.imagemSegura(i.getImagemUrl())).findFirst().orElse("/img/cupPrincipal.jpg");
             return new AvaliacaoPublica(a.getId(),a.getNomeAutor(),a.getNota(),a.getComentario(),a.getCriadaEm(),imagem);
@@ -75,8 +78,16 @@ public class AvaliacaoService {
             a.getCriadaEm(),a.getStatusModeracao(),a.getModeradaEm(),fotos.existsByAvaliacaoId(a.getId())));
     }
     @Transactional
-    public void moderar(Long id,StatusModeracao status) {obter(id).moderar(status);}
-    @Transactional(readOnly=true)
+    public void moderar(Long id,StatusModeracao status) {
+        if (retencaoDemo != null) retencaoDemo.bloquearModeracao(id);
+        obter(id).moderar(status);
+        if (retencaoDemo != null && status == StatusModeracao.APROVADA) {
+            // A consulta JDBC do ranking precisa enxergar a alteração JPA.
+            avaliacoes.flush();
+            retencaoDemo.limitarAprovadas();
+        }
+    }
+    @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public FotoAvaliacaoService.Foto foto(Long id,boolean administrativa) {
         var a=obter(id);
         if(!administrativa&&a.getStatusModeracao()!=StatusModeracao.APROVADA)throw inexistente();

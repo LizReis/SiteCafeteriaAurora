@@ -8,9 +8,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!quantidade) return;
         const atuais = cards();
         atuais.forEach((card, i) => {
-            card.classList.remove('side-card', 'far', 'near', 'center-card');
+            card.classList.remove('side-card', 'far', 'near', 'center-card', 'outside-window');
             if (i === centro) card.classList.add('center-card');
-            else card.classList.add('side-card', Math.abs(i-centro) > 1 ? 'far' : 'near');
+            else card.classList.add('side-card', Math.abs(i-centro) > 2 ? 'outside-window' : Math.abs(i-centro) > 1 ? 'far' : 'near');
         });
         const indiceAtivo = atuais[centro].dataset.reviewIndex;
         dots.forEach(dot => {
@@ -19,6 +19,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (ativo) dot.setAttribute('aria-current', 'true');
             else dot.removeAttribute('aria-current');
         });
+    }
+    // A demonstração começa pela avaliação mais recente (ordem do servidor).
+    if (track?.dataset.demo === 'true') {
+        for (let i=0; i<centro; i++) track.prepend(track.lastElementChild);
     }
     if (quantidade > 1) {
         document.querySelector('.next-btn')?.addEventListener('click', () => {

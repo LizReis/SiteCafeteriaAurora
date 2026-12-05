@@ -1177,3 +1177,7 @@
         opacity: 1;
     }
 }
+
+/* As demais avaliações permanecem acessíveis pelos controles, sem comprimir os cards. */
+.polaroid-card.outside-window { display: none; }
+.carousel-dots { flex-wrap: wrap; max-width: 100%; }
