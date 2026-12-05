@@ -18,5 +18,7 @@ class CafeAuroraApplicationTests {
     void exclusaoFisicaDemoNaoExisteNoPerfilH2() {
         org.junit.jupiter.api.Assertions.assertTrue(
             contexto.getBeansOfType(br.com.cafeaurora.service.ExclusaoPedidoDemo.class).isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(contexto.getBeansOfType(br.com.cafeaurora.service.RetencaoPedidosDemo.class).isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(contexto.getBeansOfType(br.com.cafeaurora.service.RetencaoPedidosAgendador.class).isEmpty());
     }
 }

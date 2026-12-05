@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
     "spring.jpa.hibernate.ddl-auto=validate",
     "spring.flyway.enabled=true",
     "cafe.pix.agendador=false",
+    "cafe.demo.retencao.agendador=false",
     "cafe.pix.atraso=0s",
     "cafe.admin.password=senha-exclusiva-para-testes"
 })
@@ -284,5 +285,96 @@ class PostgresIntegracaoTests {
         tx.executeWithoutResult(status -> assertTrue(exclusaoPedidoDemo.excluir(pedido.id())));
         assertFalse(pedidoRepo.existsById(pedido.id()));
         assertTrue(produtos.existsById(produto.getId()));
+    }
+
+    @Autowired RetencaoPedidosDemo retencaoDemo;
+
+    private PedidoResponse pedidoRetencao(FormaPagamento forma) {
+        var produto=produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens=List.of(new ItemPedidoRequest(produto.getId(),1));
+        var cotacao=pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA,itens));
+        return pedidos.criar(new PedidoRequest("Cliente fictício","11999999999","demo@example.com",
+            TipoAtendimento.RETIRADA,forma,null,null,itens,cotacao.cotacao()),UUID.randomUUID().toString());
+    }
+
+    private void envelhecerPedido(Long id, java.time.Instant data) {
+        var ts=java.sql.Timestamp.from(data);
+        jdbc.update("update pedidos set criado_em=? where id=?",ts,id);
+        jdbc.update("update historico_status_pedido set alterado_em=? where pedido_id=?",ts,id);
+        jdbc.update("update evento_financeiro set ocorrido_em=? where pedido_id=?",ts,id);
+        jdbc.update("update cobranca_pix set criado_em=?, confirmado_em=case when confirmado_em is null then null else ? end where pedido_id=?",ts,ts,id);
+    }
+
+    private Long avaliarRetencao(PedidoResponse pedido) {
+        admin.atualizarStatus(pedido.id(),StatusPedido.EM_PREPARO);
+        admin.atualizarStatus(pedido.id(),StatusPedido.PRONTO);
+        pagamentos.confirmarPresencial(pedido.id(),"teste");
+        admin.atualizarStatus(pedido.id(),StatusPedido.CONCLUIDO);
+        avaliacoes.registrar(new AvaliacaoRequest(pedido.referencia(),"Autor fictício",5,
+            "Avaliação para testar retenção",true),null);
+        return jdbc.queryForObject("select id from avaliacoes where pedido_id=?",Long.class,pedido.id());
+    }
+
+    @Test void retencaoUsaUltimaAtividadeEPrazoExatoSemAfetarCatalogo() {
+        var agora=java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        var corte=agora.minus(7,java.time.temporal.ChronoUnit.DAYS);
+        var vencido=pedidoRetencao(FormaPagamento.DINHEIRO);
+        var recente=pedidoRetencao(FormaPagamento.DINHEIRO);
+        var statusRecente=pedidoRetencao(FormaPagamento.DINHEIRO);
+        var financeiroRecente=pedidoRetencao(FormaPagamento.PIX);
+        envelhecerPedido(vencido.id(),corte);
+        envelhecerPedido(recente.id(),corte.plusSeconds(1));
+        envelhecerPedido(statusRecente.id(),corte.minusSeconds(1));
+        admin.atualizarStatus(statusRecente.id(),StatusPedido.EM_PREPARO);
+        envelhecerPedido(financeiroRecente.id(),corte.minusSeconds(1));
+        pagamentos.reconciliar(financeiroRecente.id());
+        // Mesmo que ainda não tenha reconciliado, a data da última tentativa Pix protege o pedido.
+        jdbc.update("update cobranca_pix set criado_em=? where pedido_id=?",
+            java.sql.Timestamp.from(corte.plusSeconds(1)),financeiroRecente.id());
+        long totalCategorias=categorias.count(),totalProdutos=produtos.count();
+        var resultado=retencaoDemo.limparLote(agora);
+        assertEquals(0,resultado.falhas());
+        assertFalse(pedidoRepo.existsById(vencido.id()));
+        assertTrue(pedidoRepo.existsById(recente.id()));
+        assertTrue(pedidoRepo.existsById(statusRecente.id()));
+        assertTrue(pedidoRepo.existsById(financeiroRecente.id()));
+        assertEquals(totalCategorias,categorias.count());
+        assertEquals(totalProdutos,produtos.count());
+    }
+
+    @Test void retencaoPreservaAprovadasEAplicaPrazoDeEnvioOuRejeicao() {
+        var agora=java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        var corte=agora.minus(7,java.time.temporal.ChronoUnit.DAYS);
+        var velha=java.sql.Timestamp.from(corte.minusSeconds(1));
+        var nova=java.sql.Timestamp.from(corte.plusSeconds(1));
+        var aprovada=pedidoRetencao(FormaPagamento.DINHEIRO);
+        var pendente=pedidoRetencao(FormaPagamento.DINHEIRO);
+        var rejeitada=pedidoRetencao(FormaPagamento.DINHEIRO);
+        var rejeitadaRecente=pedidoRetencao(FormaPagamento.DINHEIRO);
+        var pendenteRecente=pedidoRetencao(FormaPagamento.DINHEIRO);
+        Long a=avaliarRetencao(aprovada),p=avaliarRetencao(pendente),r=avaliarRetencao(rejeitada),
+            rr=avaliarRetencao(rejeitadaRecente),pr=avaliarRetencao(pendenteRecente);
+        avaliacoes.moderar(a,StatusModeracao.APROVADA);
+        avaliacoes.moderar(r,StatusModeracao.REJEITADA);
+        avaliacoes.moderar(rr,StatusModeracao.REJEITADA);
+        for (var pedido : List.of(aprovada,pendente,rejeitada,rejeitadaRecente,pendenteRecente))
+            envelhecerPedido(pedido.id(),corte.minusSeconds(2));
+        for (Long id : List.of(a,p,r,rr))
+            jdbc.update("update avaliacoes set criada_em=? where id=?",velha,id);
+        jdbc.update("update avaliacoes set criada_em=? where id=?",nova,pr);
+        jdbc.update("update avaliacoes set moderada_em=? where id in (?,?)",velha,a,r);
+        jdbc.update("update avaliacoes set moderada_em=? where id=?",nova,rr);
+
+        var resultado=retencaoDemo.limparLote(agora);
+        assertEquals(0,resultado.falhas());
+        assertTrue(pedidoRepo.existsById(aprovada.id()));
+        assertTrue(avaliacaoRepo.existsById(a));
+        assertFalse(pedidoRepo.existsById(pendente.id()));
+        assertFalse(avaliacaoRepo.existsById(p));
+        assertFalse(pedidoRepo.existsById(rejeitada.id()));
+        assertFalse(avaliacaoRepo.existsById(r));
+        assertTrue(pedidoRepo.existsById(rejeitadaRecente.id()));
+        assertTrue(pedidoRepo.existsById(pendenteRecente.id()));
+        assertEquals(0,retencaoDemo.limparLote(agora).removidos());
     }
 }

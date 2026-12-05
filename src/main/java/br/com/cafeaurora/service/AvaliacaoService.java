@@ -25,6 +25,8 @@ public class AvaliacaoService {
     private final TransactionTemplate transacao;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     private CapacidadeDemo capacidadeDemo;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private RetencaoPedidosDemo retencaoDemo;
     public AvaliacaoService(AvaliacaoRepository avaliacoes,AvaliacaoFotoRepository fotos,PedidoRepository pedidos,
         Validator validator,FotoAvaliacaoService imagens,PlatformTransactionManager manager) {
         this.avaliacoes=avaliacoes;this.fotos=fotos;this.pedidos=pedidos;this.validator=validator;this.imagens=imagens;
@@ -75,7 +77,10 @@ public class AvaliacaoService {
             a.getCriadaEm(),a.getStatusModeracao(),a.getModeradaEm(),fotos.existsByAvaliacaoId(a.getId())));
     }
     @Transactional
-    public void moderar(Long id,StatusModeracao status) {obter(id).moderar(status);}
+    public void moderar(Long id,StatusModeracao status) {
+        if (retencaoDemo != null) retencaoDemo.bloquearModeracao(id);
+        obter(id).moderar(status);
+    }
     @Transactional(readOnly=true)
     public FotoAvaliacaoService.Foto foto(Long id,boolean administrativa) {
         var a=obter(id);
