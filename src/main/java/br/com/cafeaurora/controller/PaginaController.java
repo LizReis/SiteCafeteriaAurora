@@ -12,6 +12,15 @@ public class PaginaController {
     private final CardapioService cardapio;
     private final br.com.cafeaurora.service.AvaliacaoService avaliacoes;
     private final java.math.BigDecimal taxaEntrega;
+    private boolean demoPublica;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void configurarAmbiente(org.springframework.core.env.Environment ambiente) {
+        demoPublica = ambiente.acceptsProfiles(org.springframework.core.env.Profiles.of("demo"));
+    }
+
+    @org.springframework.web.bind.annotation.ModelAttribute("demoPublica")
+    public boolean demoPublica() { return demoPublica; }
     public PaginaController(CardapioService cardapio, br.com.cafeaurora.service.AvaliacaoService avaliacoes,
         @org.springframework.beans.factory.annotation.Value("${cafe.pedido.taxa-entrega:7.00}") java.math.BigDecimal taxaEntrega,
         br.com.cafeaurora.pagamento.PagamentoService pagamentos) {
@@ -57,6 +66,12 @@ public class PaginaController {
     @GetMapping({"/finalizar-pedido", "/finalizar-pedido.html"})
     public String finalizarPedido(Model model) {
         model.addAttribute("pixDisponivel", pagamentos.pixDisponivel());
+        if (demoPublica) {
+            model.addAttribute("demoNome", br.com.cafeaurora.dto.DadosDemonstracao.NOME);
+            model.addAttribute("demoTelefone", br.com.cafeaurora.dto.DadosDemonstracao.TELEFONE);
+            model.addAttribute("demoEmail", br.com.cafeaurora.dto.DadosDemonstracao.EMAIL);
+            model.addAttribute("demoEndereco", br.com.cafeaurora.dto.DadosDemonstracao.ENDERECO);
+        }
         return "finalizar-pedido";
     }
 

@@ -20,6 +20,29 @@ class PixConfigTest {
     @Test void recusaDemonstracaoEmProducaoMesmoComDevAtivo() {
         runner.withPropertyValues("spring.profiles.active=dev,prod", "cafe.pix.modo=DEMONSTRACAO")
             .run(context -> assertThat(context.getStartupFailure()).hasRootCauseMessage(
-                "Pix demonstrativo exige perfis exclusivamente dev ou test"));
+                "Pix demonstrativo exige dev/test ou demo com postgres"));
+    }
+
+    @Test void permitePixNoPerfilDemoComPostgres() {
+        runner.withPropertyValues("spring.profiles.active=demo,postgres", "cafe.pix.modo=DEMONSTRACAO")
+            .run(context -> assertThat(context.getBean(PixConfig.Opcoes.class).demonstracao()).isTrue());
+    }
+
+    @Test void recusaDemoSemPostgres() {
+        runner.withPropertyValues("spring.profiles.active=demo")
+            .run(context -> assertThat(context.getStartupFailure()).hasRootCauseMessage(
+                "O perfil demo exige exclusivamente demo e postgres"));
+    }
+
+    @Test void recusaDemoMisturadoComDev() {
+        runner.withPropertyValues("spring.profiles.active=demo,postgres,dev", "cafe.pix.modo=DEMONSTRACAO")
+            .run(context -> assertThat(context.getStartupFailure()).hasRootCauseMessage(
+                "O perfil demo exige exclusivamente demo e postgres"));
+    }
+
+    @Test void recusaPixNoPostgresSemDemo() {
+        runner.withPropertyValues("spring.profiles.active=postgres", "cafe.pix.modo=DEMONSTRACAO")
+            .run(context -> assertThat(context.getStartupFailure()).hasRootCauseMessage(
+                "Pix demonstrativo exige dev/test ou demo com postgres"));
     }
 }

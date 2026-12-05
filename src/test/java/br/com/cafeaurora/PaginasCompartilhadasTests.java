@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -26,8 +27,7 @@ class PaginasCompartilhadasTests {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "/", "/cardapio.html", "/cardapio-cafe.html",
-        "/cardapio-comidas.html", "/cardapio-drinks.html",
+        "/", "/cardapio.html",
         "/sacola-pedido.html", "/localizacao.html", "/pedido-confirmado.html"
     })
     void renderizaPaginasComRodapeCompartilhado(String caminho) throws Exception {
@@ -35,7 +35,25 @@ class PaginasCompartilhadasTests {
 
         mvc.perform(get(caminho))
             .andExpect(status().isOk())
+            .andExpect(content().string(containsString("class=\"site-header\"")))
             .andExpect(content().string(containsString("class=\"site-footer\"")))
             .andExpect(content().string(containsString("2026 Café Aurora")));
+    }
+
+    // A retirada do rodapé dos cardápios individuais foi intencional (d318d95).
+    // Preserva o cabeçalho e a navegação de retorno sem reintroduzir o rodapé.
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/cardapio-cafe.html", "/cardapio-comidas.html", "/cardapio-drinks.html"
+    })
+    void renderizaCardapiosComCabecalhoERetornoSemRodape(String caminho) throws Exception {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
+
+        mvc.perform(get(caminho))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("class=\"site-header\"")))
+            .andExpect(content().string(containsString("class=\"menu-back-link\"")))
+            .andExpect(content().string(containsString("Voltar aos cardápios")))
+            .andExpect(content().string(not(containsString("class=\"site-footer\""))));
     }
 }

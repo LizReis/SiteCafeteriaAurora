@@ -23,6 +23,8 @@ public class AvaliacaoService {
     private final Validator validator;
     private final FotoAvaliacaoService imagens;
     private final TransactionTemplate transacao;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private CapacidadeDemo capacidadeDemo;
     public AvaliacaoService(AvaliacaoRepository avaliacoes,AvaliacaoFotoRepository fotos,PedidoRepository pedidos,
         Validator validator,FotoAvaliacaoService imagens,PlatformTransactionManager manager) {
         this.avaliacoes=avaliacoes;this.fotos=fotos;this.pedidos=pedidos;this.validator=validator;this.imagens=imagens;
@@ -35,11 +37,14 @@ public class AvaliacaoService {
         var elegibilidade=pedidos.consultarElegibilidadeAvaliacao(req.referencia()).orElseThrow(this::inexistente);
         validarElegibilidade(elegibilidade.getStatus(),elegibilidade.isJaAvaliado());
         // A consulta leve já terminou; a decodificação não segura lock no pedido.
+        if (capacidadeDemo != null && arquivo != null) capacidadeDemo.verificarFoto(arquivo.getSize());
         var foto=imagens.validar(arquivo);
+        if (capacidadeDemo != null && foto != null) capacidadeDemo.verificarFoto(foto.conteudo().length);
         try {
             transacao.executeWithoutResult(tx->{
                 var pedido=pedidos.buscarPorReferenciaComLock(req.referencia()).orElseThrow(this::inexistente);
                 validarElegibilidade(pedido.getStatus(),avaliacoes.existsByPedidoId(pedido.getId()));
+                if (capacidadeDemo != null && foto != null) capacidadeDemo.reservarFoto();
                 var avaliacao=avaliacoes.saveAndFlush(new Avaliacao(pedido,req.nomeAutor(),req.nota(),req.comentario()));
                 if(foto!=null)fotos.saveAndFlush(new AvaliacaoFoto(avaliacao,foto.tipoMime(),foto.conteudo()));
             });

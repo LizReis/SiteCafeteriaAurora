@@ -26,6 +26,11 @@ public class ApiExceptionHandler {
         return erro(HttpStatus.NOT_FOUND, ex.getMessage(), List.of());
     }
 
+    @ExceptionHandler(CapacidadeDemoException.class)
+    public ResponseEntity<ErroApi> capacidadeDemo(CapacidadeDemoException ex) {
+        return erro(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), List.of());
+    }
+
     @ExceptionHandler(RegraNegocioException.class)
     public ResponseEntity<ErroApi> conflito(RegraNegocioException ex) {
         return erro(HttpStatus.CONFLICT, ex.getMessage(), List.of());

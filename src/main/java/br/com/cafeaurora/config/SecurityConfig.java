@@ -4,6 +4,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -29,10 +31,13 @@ public class SecurityConfig {
     @Bean
     UserDetailsService adminUser(@Value("${cafe.admin.username:admin}") String usuario,
                                  @Value("${cafe.admin.password:}") String senha,
-                                 PasswordEncoder encoder) {
+                                 PasswordEncoder encoder, Environment ambiente) {
         if (senha.isBlank()) {
             throw new IllegalStateException("Defina CAFE_ADMIN_PASSWORD para habilitar a administração");
         }
+        if (ambiente.acceptsProfiles(Profiles.of("demo")) &&
+            (senha.length() < 16 || senha.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72))
+            throw new IllegalStateException("No perfil demo, defina uma senha administrativa de pelo menos 16 caracteres e até 72 bytes");
         return new InMemoryUserDetailsManager(User.withUsername(usuario)
                 .password(encoder.encode(senha)).roles("ADMIN").build());
     }

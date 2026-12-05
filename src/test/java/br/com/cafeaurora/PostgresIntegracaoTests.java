@@ -1,0 +1,204 @@
+package br.com.cafeaurora;
+
+import br.com.cafeaurora.dto.*;
+import br.com.cafeaurora.enums.*;
+import br.com.cafeaurora.pagamento.PagamentoService;
+import br.com.cafeaurora.repository.*;
+import br.com.cafeaurora.service.*;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.ActiveProfiles;
+import static org.junit.jupiter.api.Assertions.*;
+
+// Somente banco PostgreSQL descartável, explicitamente indicado para este teste.
+@EnabledIfEnvironmentVariable(named = "CAFE_POSTGRES_TEST", matches = "true")
+@ActiveProfiles({"postgres", "demo"})
+@SpringBootTest(properties = {
+    "spring.datasource.url=${CAFE_TEST_DB_URL}",
+    "spring.datasource.username=${CAFE_TEST_DB_USER}",
+    "spring.datasource.password=${CAFE_TEST_DB_PASSWORD}",
+    "spring.jpa.hibernate.ddl-auto=validate",
+    "spring.flyway.enabled=true",
+    "cafe.pix.agendador=false",
+    "cafe.pix.atraso=0s",
+    "cafe.admin.password=senha-exclusiva-para-testes"
+})
+class PostgresIntegracaoTests {
+    @Autowired JdbcTemplate jdbc;
+    @Autowired CategoriaRepository categorias;
+    @Autowired ProdutoRepository produtos;
+    @Autowired CargaCardapioDev carga;
+    @Autowired PedidoService pedidos;
+    @Autowired AdminPedidoService admin;
+    @Autowired PagamentoService pagamentos;
+    @Autowired AvaliacaoService avaliacoes;
+    @Autowired AvaliacaoRepository avaliacaoRepo;
+
+    @Test void migracaoCatalogoPedidoPagamentoHistoricoEAvaliacaoComFoto() throws Exception {
+        assertEquals("PostgreSQL", jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<String>)
+            c -> c.getMetaData().getDatabaseProductName()));
+        assertEquals(1L, jdbc.queryForObject(
+            "select count(*) from flyway_schema_history where version='1' and success", Long.class));
+        assertEquals(6, categorias.count());
+        assertEquals(9, produtos.count());
+        carga.carregar();
+        assertEquals(9, produtos.count());
+
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(), 1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA, itens));
+        var req = new PedidoRequest("Cliente fictício", "11999999999", "demo@example.com",
+            TipoAtendimento.RETIRADA, FormaPagamento.DINHEIRO, null, null, itens,
+            cotacao.cotacao(), produto.getPreco().add(new BigDecimal("10.00")));
+        var chave = UUID.randomUUID().toString();
+        var pedido = pedidos.criar(req, chave);
+        assertEquals(pedido.id(), pedidos.criar(req, chave).id());
+        assertEquals(StatusPagamento.PENDENTE, pedido.statusPagamento());
+        admin.atualizarStatus(pedido.id(), StatusPedido.EM_PREPARO);
+        admin.atualizarStatus(pedido.id(), StatusPedido.PRONTO);
+        assertThrows(br.com.cafeaurora.exception.RegraNegocioException.class,
+            () -> admin.atualizarStatus(pedido.id(), StatusPedido.CONCLUIDO));
+        pagamentos.confirmarPresencial(pedido.id(), "teste");
+        admin.atualizarStatus(pedido.id(), StatusPedido.CONCLUIDO);
+        assertEquals(StatusPedido.CONCLUIDO, pedidos.consultar(pedido.referencia()).status());
+        assertEquals(StatusPagamento.CONFIRMADO, pedidos.consultar(pedido.referencia()).statusPagamento());
+        assertEquals(4L, jdbc.queryForObject("select count(*) from historico_status_pedido where pedido_id=?", Long.class, pedido.id()));
+        assertFalse(pagamentos.detalhar(pedido.id()).eventos().isEmpty());
+
+        var bytes = new ByteArrayOutputStream();
+        assertTrue(ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "png", bytes));
+        avaliacoes.registrar(new AvaliacaoRequest(pedido.referencia(), "Autor fictício", 5,
+            "Avaliação de teste PostgreSQL", true),
+            new MockMultipartFile("foto", "teste.png", "image/png", bytes.toByteArray()));
+        var avaliacao = avaliacaoRepo.findAll().stream()
+            .filter(a -> a.getPedido().getId().equals(pedido.id())).findFirst().orElseThrow();
+        avaliacoes.moderar(avaliacao.getId(), StatusModeracao.APROVADA);
+        var foto = avaliacoes.foto(avaliacao.getId(), false);
+        assertEquals("image/jpeg", foto.tipoMime());
+        assertTrue(foto.conteudo().length > 0);
+        assertNotNull(ImageIO.read(new java.io.ByteArrayInputStream(foto.conteudo())));
+    }
+
+    @Test void pixDemonstrativoNoPostgresNaoRealizaCobrancaReal() {
+        assertTrue(pagamentos.pixDisponivel());
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(), 1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA, itens));
+        var req = new PedidoRequest("Cliente fictício", "11999999999", "demo@example.com",
+            TipoAtendimento.RETIRADA, FormaPagamento.PIX, null, null, itens, cotacao.cotacao());
+        var pedido = pedidos.criar(req, UUID.randomUUID().toString());
+        assertEquals(StatusPagamento.PENDENTE, pedido.statusPagamento());
+        assertEquals(StatusCobrancaPix.AGUARDANDO, pedido.pix().status());
+        assertTrue(pedido.pix().codigoDemonstrativo().startsWith("DEMONSTRACAO-SEM-VALOR-"));
+        pagamentos.reconciliar(pedido.id());
+        pagamentos.reconciliar(pedido.id());
+        var confirmado = pedidos.consultar(pedido.referencia());
+        assertEquals(StatusPagamento.CONFIRMADO, confirmado.statusPagamento());
+        assertEquals(StatusCobrancaPix.CONFIRMADA, confirmado.pix().status());
+        assertEquals(2, pagamentos.detalhar(pedido.id()).eventos().size());
+        assertEquals("DEMONSTRACAO", pagamentos.detalhar(pedido.id()).cobrancas().getFirst().getGateway());
+    }
+
+    @Test void demoDescartaDadosPessoaisEnviadosDiretamenteAoServico() {
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(), 1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.ENTREGA, itens));
+        var req = new PedidoRequest("Nome que não deve ser salvo", "11912345678", "privado@example.com",
+            TipoAtendimento.ENTREGA, FormaPagamento.DINHEIRO,
+            new EnderecoRequest("01310000", "Endereço que não deve ser salvo", "123", "Complemento", "Bairro"),
+            "Observação privada", itens, cotacao.cotacao());
+        var chave = UUID.randomUUID().toString();
+        var pedido = pedidos.criar(req, chave);
+        var salvo = admin.detalhar(pedido.id());
+        assertEquals(DadosDemonstracao.NOME, salvo.cliente());
+        assertEquals(DadosDemonstracao.TELEFONE, salvo.telefone());
+        assertEquals(DadosDemonstracao.EMAIL, salvo.email());
+        assertEquals(DadosDemonstracao.ENDERECO.formatado(), salvo.endereco());
+        assertNull(salvo.observacoes());
+        assertEquals(DadosDemonstracao.ENDERECO.formatado(), pedido.enderecoEntrega());
+        assertEquals(pedido.id(), pedidos.criar(DadosDemonstracao.normalizar(req), chave).id());
+    }
+
+    @Autowired org.springframework.web.context.WebApplicationContext context;
+
+    @Test void checkoutPublicoExibeDadosFicticiosPreenchidos() throws Exception {
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).build();
+        var html = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/finalizar-pedido"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+            .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(html.contains("Cliente demonstrativo"));
+        assertTrue(html.contains("cliente@example.invalid"));
+        assertTrue(html.contains("Rua Demonstrativa"));
+        assertTrue(html.contains("readonly"));
+        assertTrue(html.contains("Nenhum pagamento ou entrega será realizado."));
+    }
+
+    @Autowired CotacaoPedidoRepository cotacoes;
+    @Autowired LimpezaCotacoesDemo limpeza;
+
+    @Test void limpaSomenteCotacoesAntigasSemAfetarPedidos() {
+        var agora = java.time.Instant.now();
+        String antiga = "a".repeat(64), recente = "b".repeat(64), valida = "c".repeat(64);
+        String resumo = "d".repeat(64);
+        cotacoes.saveAndFlush(new br.com.cafeaurora.model.CotacaoPedido(antiga,resumo,agora.minusSeconds(7200)));
+        cotacoes.saveAndFlush(new br.com.cafeaurora.model.CotacaoPedido(recente,resumo,agora.minusSeconds(60)));
+        cotacoes.saveAndFlush(new br.com.cafeaurora.model.CotacaoPedido(valida,resumo,agora.plusSeconds(900)));
+        Long pedidosAntes = jdbc.queryForObject("select count(*) from pedidos", Long.class);
+        limpeza.limpar();
+        assertFalse(cotacoes.existsById(antiga));
+        assertTrue(cotacoes.existsById(recente));
+        assertTrue(cotacoes.existsById(valida));
+        assertEquals(pedidosAntes, jdbc.queryForObject("select count(*) from pedidos", Long.class));
+    }
+
+    @Autowired PedidoRepository pedidoRepo;
+    @Autowired AvaliacaoFotoRepository fotoRepo;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    @Test void capacidadeDemoPreservaRegistrosELimitaNovosQuandoCheia() {
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(), 1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA, itens));
+        var req = new PedidoRequest("Cliente fictício","11999999999","demo@example.com",
+            TipoAtendimento.RETIRADA,FormaPagamento.DINHEIRO,null,null,itens,cotacao.cotacao());
+        var pedido = pedidos.criar(req, UUID.randomUUID().toString());
+        long antes = pedidoRepo.count();
+        var quota = new CapacidadeDemo(jdbc,pedidoRepo,fotoRepo,1,1);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        assertThrows(br.com.cafeaurora.exception.CapacidadeDemoException.class, () ->
+            tx.executeWithoutResult(status -> {
+                quota.bloquearCriacaoPedido();
+                quota.verificarNovoPedido();
+            }));
+        assertEquals(antes,pedidoRepo.count());
+        assertEquals(pedido.id(), pedidos.consultar(pedido.referencia()).id());
+    }
+
+    @Test void fotoExcessivaNaDemoNaoConsomeAvaliacao() {
+        var produto = produtos.findByAtivoTrueAndCategoria_AtivaTrueOrderByNomeAsc().getFirst();
+        var itens = List.of(new ItemPedidoRequest(produto.getId(), 1));
+        var cotacao = pedidos.cotar(new CotacaoRequest(TipoAtendimento.RETIRADA, itens));
+        var pedido = pedidos.criar(new PedidoRequest("Cliente fictício","11999999999","demo@example.com",
+            TipoAtendimento.RETIRADA,FormaPagamento.DINHEIRO,null,null,itens,cotacao.cotacao()),UUID.randomUUID().toString());
+        admin.atualizarStatus(pedido.id(),StatusPedido.EM_PREPARO);
+        admin.atualizarStatus(pedido.id(),StatusPedido.PRONTO);
+        pagamentos.confirmarPresencial(pedido.id(),"teste");
+        admin.atualizarStatus(pedido.id(),StatusPedido.CONCLUIDO);
+        var req = new AvaliacaoRequest(pedido.referencia(),"Autor fictício",5,"Avaliação demonstrativa",true);
+        var grande = new MockMultipartFile("foto","teste.png","image/png",new byte[1024*1024+1]);
+        assertThrows(br.com.cafeaurora.exception.EntradaInvalidaException.class, () -> avaliacoes.registrar(req,grande));
+        assertFalse(avaliacaoRepo.existsByPedidoId(pedido.id()));
+        avaliacoes.registrar(req,null);
+        assertTrue(avaliacaoRepo.existsByPedidoId(pedido.id()));
+    }
+}
